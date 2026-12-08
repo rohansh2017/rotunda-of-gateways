@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 const URLS = import.meta.glob('./models/*.glb', { query: '?url', import: 'default', eager: true });
 const models = {};
 
-export async function loadModels() {
+async function loadModels() {
   const loader = new GLTFLoader();
   await Promise.all(Object.entries(URLS).map(async ([path, url]) => {
     const name = path.replace(/^.*\/|\.glb$/g, '');
@@ -19,6 +19,9 @@ export async function loadModels() {
     catch (err) { console.warn('model "' + name + '" failed to load, using procedural fallback:', err); }
   }));
 }
+
+/* top-level await: every importer (rotunda.js, portal.js...) only runs once the models are in memory */
+await loadModels();
 
 /* fresh clone of a loaded model (materials shared with the original), or null if it is not available */
 export const instance = name => (models[name] ? models[name].clone(true) : null);

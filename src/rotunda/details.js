@@ -1,0 +1,127 @@
+import * as THREE from 'three';
+import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+const mergeBufferGeometries = g => BufferGeometryUtils.mergeBufferGeometries(g);
+import { srgb, hdr } from '../materials.js';
+import { instance } from '../models.js';
+import { WALL_R as R, D2R, pol, TriBuilder, wrap, rbox, tf, frameAt } from './kit.js';
+import { H, PILASTERS, WINDOWS, ROSE } from './architecture.js';
+
+/* props, lamps, the Eye, grounding shadows and light shafts */
+export const SCONCES = [45, 105, 165, 230, 290, 350]; /* each stands on a pilaster */
+const lathe = (pts, seg) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg || 14);
+
+/* contact shadows: soft dark blobs on the floor under everything (one merged mesh, one draw call) */
+export function shadowMesh(list, mat) {
+  const tb = new TriBuilder();
+  list.forEach(([x, z, rx, rz, rot, k]) => {
+    const T = [Math.cos(rot || 0), Math.sin(rot || 0)], N = [-T[1], T[0]], c = [k || 1, k || 1, k || 1];
+    const pts = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]].map(([sx, sz, u, v]) => tb.v([x + T[0] * rx * sx + N[0] * rz * sz, .014, z + T[1] * rx * sx + N[1] * rz * sz], [0, 1, 0], [u, v], c));
+    tb.quad(pts[0], pts[1], pts[2], pts[3]);
+  });
+  const m = new THREE.Mesh(tb.geometry(), mat); m.renderOrder = 1; return m;
+}
+export const wallShadow = (list, deg, r, rx, rz, k) => { const p = pol(deg, r, 0); list.push([p[0], p[2], rx, rz, (deg + 90) * D2R, k]); };
+
+export function buildSconces(arch, M, fl, glowBatch) {
+  SCONCES.forEach(a => {
+    const glowTb = new TriBuilder();
+    const F = frameAt(a, R - .01, 0), add = (mat, g, x, y, z) => { g.translate(x, y, z); arch.add(mat, g, F); };
+    add(M.brass, rbox(.16, .5, .04, .012), 0, 2.82, .24);
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 3, .27), new THREE.Vector3(0, 3, .4), new THREE.Vector3(0, 3.08, .52), new THREE.Vector3(0, 3.22, .58)]);
+    arch.add(M.brass, new THREE.TubeGeometry(curve, 12, .022, 6), F);
+    add(M.brass, lathe([[0, 0], [.03, .01], [.045, .04], [.09, .12], [.1, .15], [.085, .15], [.06, .1], [0, .06]]), 0, 3.2, .58);
+    add(M.candle, new THREE.CylinderGeometry(.028, .028, .16, 8), 0, 3.34, .58);
+    /* teardrop flame; two materials flicker out of phase */
+    fl.add(a % 2 ? M.flameA : M.flameB, lathe([[0, 0], [.03, .02], [.045, .07], [.035, .12], [.015, .18], [0, .23]], 8).translate(0, 3.42, .58), F);
+    /* warm wash on the pilaster and the wall around it (additive decal, wrapped on the wall) */
+    [[2.9, 3.8, .03, 1], [1.3, 1.9, .3, .6]].forEach(([w, h, z, k]) => {
+      const q = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]].map(([sx, sy, u, v]) => glowTb.v([sx * w / 2, 3.5 + sy * h / 2, z], [0, 0, 1], [u, v], [1 * k * .6, .6 * k * .6, .3 * k * .6]));
+      glowTb.quad(...q);
+    });
+    glowBatch.add(M.glow, wrap(glowTb.geometry(), a));
+  });
+}
+
+/* The Eye of Agamotto: almond brass housing, lids, green gem, engraved rings. Faces +z (the spawn). */
+export function buildEye(M) {
+  const eye = new THREE.Group(), rings = [];
+  const outer = new THREE.Shape(); outer.moveTo(-.42, 0); outer.quadraticCurveTo(0, .5, .42, 0); outer.quadraticCurveTo(0, -.5, -.42, 0);
+  const hole = new THREE.Path(); hole.moveTo(-.33, 0); hole.quadraticCurveTo(0, .34, .33, 0); hole.quadraticCurveTo(0, -.34, -.33, 0); outer.holes.push(hole);
+  const housing = new THREE.Mesh(new THREE.ExtrudeGeometry(outer, { depth: .07, bevelEnabled: true, bevelThickness: .02, bevelSize: .018, bevelSegments: 2, curveSegments: 20 }), M.brass);
+  housing.position.z = -.03; eye.add(housing);
+  const socket = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(hole.getPoints(16))), M.socket); socket.position.z = -.005; eye.add(socket);
+  const gem = new THREE.Mesh(new THREE.SphereGeometry(.13, 22, 16), M.gem); gem.scale.z = .75; gem.position.z = .03; eye.add(gem);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), M.core); core.position.z = .1; eye.add(core);
+  [.17, .215, .255].forEach((r, i) => {
+    const parts = [new THREE.TorusGeometry(r, .007 + i * .002, 6, 48)];
+    for (let k = 0; k < 18 + i * 6; k++) { const b = new THREE.BoxGeometry(.008, .026, .012), a = k / (18 + i * 6) * Math.PI * 2; b.translate(0, r, 0); b.rotateZ(a); parts.push(b); }
+        const m = new THREE.Mesh(mergeBufferGeometries(parts.map(g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; })), M.brassLight); m.position.z = .045 + i * .008; eye.add(m); rings.push(m);
+  });
+  [-1, 1].forEach(s => { const c = new THREE.Mesh(new THREE.ConeGeometry(.045, .3, 8), M.brass); c.rotation.z = -s * Math.PI / 2; c.position.x = s * .56; eye.add(c); });
+  eye.userData = { gem, rings, core };
+  return eye;
+}
+export function buildChalice(M) {
+  return new THREE.Mesh(lathe([[0, 0], [.27, 0], [.3, .03], [.14, .08], [.07, .13], [.06, .22], [.15, .27], [.2, .3], [.17, .3], [.1, .27], [0, .27]], 28), M.brass);
+}
+
+/* console under the rose window, a plinth with urn, props from the glTF models, shadows and colliders */
+const urnPts = [[0, 0], [.09, 0], [.11, .03], [.07, .09], [.14, .22], [.15, .34], [.09, .42], [.1, .46], [.12, .5], [.1, .5], [.07, .46]];
+export function buildFurniture(arch, M, shadows, colliders) {
+  let F = frameAt(ROSE.a, R - .01, 0);
+  const add = (mat, g, x, y, z, f) => { g.translate(x, y, z); arch.add(mat, g, f || F); };
+  add(M.walnut, rbox(2.5, .86, .48, .03), 0, .06, .26); add(M.stone, rbox(2.8, .08, .6, .02), 0, .92, .3);
+  [-1.1, 1.1].forEach(x => add(M.brass, rbox(.14, .06, .4, .02), x, 0, .26));
+  [-.95, .95].forEach(x => add(M.brass, lathe(urnPts, 16), x, 1.0, .3));
+  add(M.brass, lathe([[0, 0], [.1, 0], [.12, .02], [.05, .06], [.04, .12], [.0, .12]], 12), 0, 1.0, .3);
+  const orb = new THREE.SphereGeometry(.13, 16, 12); add(M.gem, orb, 0, 1.25, .3);
+  const p = pol(ROSE.a, R - .35, 0); shadows.push([p[0], p[2], 1.6, .7, 0, 1], [p[0], p[2], 1.1, .45, 0, .8]);
+  /* plinth + urn under the window opposite the relic case */
+  const q = pol(30, 8.95, 0); F = frameAt(30, 8.95, 0);
+  add(M.stone, rbox(.7, 1.0, .7, .03), 0, 0, 0); add(M.brass, rbox(.82, .07, .82, .02), 0, 1.0, 0);
+  add(M.brass, lathe(urnPts, 16).scale(1.5, 1.5, 1.5), 0, 1.07, 0);
+  shadows.push([q[0], q[2], .95, .95, 0, 1]); colliders.push({ x: q[0], z: q[2], r: .55 });
+}
+
+/* glTF props: merged by material (the four shelves would otherwise cost 28 draw calls) */
+export function addProps(batch, castBatch, shadows, colliders) {
+  const place = (name, deg, r, collide, cast, sh) => {
+    const m = instance(name); if (!m) return false;
+    const p = pol(deg, r, 0); m.position.set(p[0], 0, p[2]); if (r) m.lookAt(0, 0, 0); m.updateMatrixWorld(true);
+    m.traverse(o => { if (o.isMesh) (cast ? castBatch : batch).add(o.material, o.geometry, o.matrixWorld); });
+    if (collide) colliders.push({ x: p[0], z: p[2], r: collide });
+    if (sh) shadows.push([p[0], p[2], sh[0], sh[1], r ? (deg + 90) * D2R : 0, sh[2] || 1]);
+    return true;
+  };
+  [0, 60, 120, 180].forEach(a => place('prop_bookshelf', a, 9.25, 0, false, [1.35, .6]));
+  place('prop_relic_case', 150, 9.2, 0, true, [.8, .6]);
+  place('prop_lectern', 40, 5.4, .75, true, [.7, .6]);
+  place('prop_globe', 140, 5.4, .8, true, [.85, .85]);
+  return place('prop_pedestal', 0, 0, 0, true, [1.45, 1.45, 1.1]);
+}
+
+/* light shafts: stacked additive cones from the oculus and slanted prisms from each window. Colour fades to black
+   (additive blending) toward the far end, so the edges and the foot dissolve instead of ending in a line. */
+export function shaftMesh(mat) {
+  const parts = [];
+  const cone = (rt, rb, k) => {
+    const g = new THREE.CylinderGeometry(rt, rb, H + 4.3, 28, 1, true).toNonIndexed(); g.translate(0, (H + 4.3) / 2, 0);
+    const p = g.attributes.position, c = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { const f = p.getY(i) > 6 ? 1 : 0; c.set([.6 * k * f, .75 * k * f, 1 * k * f], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g;
+  };
+  [[1, 1.7, .035], [.85, 1.45, .03], [.65, 1.15, .03]].forEach(([a, b, k]) => parts.push(cone(a, b, k)));
+  WINDOWS.concat([ROSE.a]).forEach(a0 => {
+    const rose = a0 === ROSE.a, hw = rose ? 1.3 : .8, yT = rose ? [3.7, 6.6] : [3.6, 6.2], inward = rose ? 6.5 : 5.2, bw = hw * 1.5;
+    const tb = new TriBuilder();
+    const k = rose ? .03 : .022, tc = rose ? [1, .72, .4] : [.62, .75, 1], T = [-Math.sin(a0 * D2R), Math.cos(a0 * D2R)];
+    const world = (x, y, d) => { const c = pol(a0, R - .3 - d, 0); return [c[0] + T[0] * x, y, c[2] + T[1] * x]; };
+    const A = [world(-hw, yT[0], 0), world(hw, yT[0], 0), world(hw, yT[1], 0), world(-hw, yT[1], 0)];
+    const B = [world(-bw, .05, inward), world(bw, .05, inward), world(bw, .05, inward + .6), world(-bw, .05, inward + .6)];
+    const va = A.map(p => tb.v(p, [0, 1, 0], [0, 0], [tc[0] * k, tc[1] * k, tc[2] * k])), vb = B.map(p => tb.v(p, [0, 1, 0], [0, 0], [0, 0, 0]));
+    for (let i = 0; i < 4; i++) tb.quad(va[i], va[(i + 1) % 4], vb[(i + 1) % 4], vb[i]);
+    const g = tb.geometry().toNonIndexed(); g.deleteAttribute('uv'); parts.push(g);
+  });
+  const mesh = new THREE.Mesh(mergeBufferGeometries(parts.map(g => { if (!g.attributes.normal) g.computeVertexNormals(); g.deleteAttribute('normal'); return g; })), mat);
+  mesh.renderOrder = 2; return mesh;
+}

@@ -79,5 +79,11 @@ function previewTex(i){
   return previewCache[i];
 }
 
+/* the capture system overwrites the painted preview with a render of the real realm (bottom-up RGBA), so cards match */
+function setPreviewImage(i,rgba,w,h){
+  const t=previewTex(i),cv=t.userData.canvas,g=cv.getContext('2d'),img=g.createImageData(w,h);
+  for(let y=0;y<h;y++)img.data.set(rgba.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);
+  g.putImageData(img,0,0);t.needsUpdate=true;
+}
 
-export { REALMS, paintPreview, previewTex };
+export { REALMS, paintPreview, previewTex, setPreviewImage };

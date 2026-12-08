@@ -1,10 +1,10 @@
-// Smoke test: serves the app with Vite, opens it in the installed Edge (GPU on),
+// Smoke test: serves the app with Vite, opens it in the installed Chrome (macOS) or Edge (Windows) with the GPU on,
 // visits the rotunda and all nine realms, records console errors and frame rate,
 // and writes screenshots to shots/.
 //   node tools/check.mjs            -> dev server
 //   node tools/check.mjs --dist     -> serve the production build in dist/
 import { createServer, preview } from 'vite';
-import { chromium } from 'playwright-core';
+import { launchBrowser } from './browser.mjs';
 import { mkdirSync } from 'node:fs';
 
 const useDist = process.argv.includes('--dist');
@@ -15,10 +15,7 @@ const server = useDist ? await preview({ preview: { port: 4174 } }) : await crea
 if (!useDist) await server.listen();
 const url = useDist ? 'http://localhost:4174/' : 'http://localhost:5199/';
 
-const browser = await chromium.launch({
-  channel: 'msedge',
-  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-unsafe-swiftshader'],
-});
+const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`[${m.type()}] ${m.text()}`); });
