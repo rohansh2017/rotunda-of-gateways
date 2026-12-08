@@ -81,12 +81,14 @@ export function adoptProp(o) {
   return true;
 }
 
-const player = () => window.__rotunda && window.__rotunda.player;
-const idle = () => { const st = window.__rotunda && window.__rotunda.state; return st && st.loc === 'rotunda' && !st.busy; };
-const dist = p => { const v = new THREE.Vector3(); rings.getWorldPosition(v); return Math.hypot(v.x - p.x, v.z - p.z); };
+let G = null; /* { player, state } from main.js */
+export const bindGame = g => { G = g; };
+const player = () => G && G.player;
+const idle = () => G && G.state.loc === 'rotunda' && !G.state.busy;
 
 /* interactables: { pos: Vector3 (world), range, hint, act() }. E acts on the nearest one in range; a tie goes to the one the player faces. */
-const things = [{ get pos() { return rings && rings.getWorldPosition(new THREE.Vector3()); }, range: RANGE, hint: 'Press E to spin', act() { spin = Math.min(spin + 3.2, 6); } }];
+const ringPos = new THREE.Vector3();
+const things = [{ get pos() { return rings && rings.getWorldPosition(ringPos); }, range: RANGE, hint: 'Press E to spin', act() { spin = Math.min(spin + 3.2, 6); } }];
 export const registerInteractable = o => things.push(o);
 function nearest(p) {
   const f = player(), fx = f ? -Math.sin(f.yaw) : 0, fz = f ? -Math.cos(f.yaw) : -1;
@@ -111,8 +113,9 @@ export function updateProps(t) {
   }
   if (!hintEl) { hintEl = document.createElement('div'); hintEl.id = 'spinHint'; document.body.appendChild(hintEl); }
   const p = player(), n = p && idle() ? nearest(p.pos) : null;
-  if (n) hintEl.textContent = n.hint;
-  hintEl.style.opacity = n ? '1' : '0';
+  const txt = n ? n.hint : '', op = n ? '1' : '0';
+  if (n && hintEl.textContent !== txt) hintEl.textContent = txt;
+  if (hintEl.style.opacity !== op) hintEl.style.opacity = op;
 }
 
 export function interact(pos) { if (!idle()) return; const n = nearest(pos); if (n) n.act(); }

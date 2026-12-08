@@ -12,8 +12,10 @@ import { SHARED, syncMode } from './live.js';
    their own onBeforeRender while capturing, and no portal in a scene samples the cube being written.
    realms/index.js is loaded lazily with import() to avoid an import cycle (index.js -> portal.js -> here). */
 const SIZE = 256, views = {}, anchors = [];
-let getEnv = null, busy = false, lastPump = 0, turbo = true;
-import('../realms/index.js').then(m => { getEnv = m.getEnv; });
+let getEnv = null, peekEnv = null, busy = false, lastPump = 0, turbo = true, held = false;
+import('../realms/index.js').then(m => { getEnv = m.getEnv; peekEnv = m.peekEnv; });
+/* warm.js renders scenes itself: no capture may start inside one of those renders */
+export const holdCaptures = h => { held = h; };
 export const setDoorAnchor = (i, group) => { anchors[i] = group; };
 export const isCapturing = () => busy;
 /* The loading veil (main.js) hides the first captures: while it is up we work as fast as possible, afterwards one face per 10 ms. */
@@ -88,12 +90,12 @@ function step(renderer, v, low) {
 let seeded = false;
 export function pump(renderer, drawnScene) {
   const now = performance.now();
-  if (busy || now < (turbo ? 300 : 1500) || (!turbo && now - lastPump < 10) || !getEnv) return;
+  if (busy || held || now < (turbo ? 300 : 1500) || (!turbo && now - lastPump < 10) || !getEnv) return;
   const low = renderer.toneMapping !== THREE.NoToneMapping, inRotunda = drawnScene === rotunda.parent;
   if (!seeded && inRotunda) { seeded = true; anchors.forEach((_, d) => rotundaView(d, 3)); REALMS.forEach((_, i) => realmView(i, 4)); }
   let best = null;
   for (const k in views) {
-    const v = views[k]; if (v.failed || (v.ready && v.stamp === low && v.face === 0) || (v.prio > 2 && !inRotunda)) continue;
+    const v = views[k]; if (v.failed || (v.ready && v.stamp === low && v.face === 0) || (v.prio > 2 && !inRotunda) || (v.kind === 'realm' && !peekEnv(v.i))) continue; /* realms are built by warm.js, never inside a frame */
     if (!best || v.prio < best.prio) best = v;
   }
   if (!best) return;

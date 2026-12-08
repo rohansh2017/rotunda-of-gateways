@@ -7,11 +7,12 @@ import { srgb } from './materials.js';
 import { REALMS, previewTex } from './realms/catalog.js';
 import { doors, doorGroups } from './doors.js';
 import { getEnv, peekEnv, bindRenderer } from './realms/index.js';
-import { renderPortal, xform, SHARED } from './portal/live.js';
+import { renderPortal, releaseSlot, xform, SHARED } from './portal/live.js';
+import { createWarm } from './portal/warm.js';
 import { createGait, stepGait } from './player/gait.js';
 import { createAvatar } from './player/avatar.js';
 import { createWipe } from './player/wipe.js';
-import { interact } from './rotunda/props.js';
+import { interact, bindGame } from './rotunda/props.js';
 import { captureProgress, endTurbo } from './portal/capture.js';
 
 const $=s=>document.querySelector(s);
@@ -68,7 +69,7 @@ btnReturn.addEventListener('click',()=>{if(state.loc==='env'&&!state.busy&&state
 let low=false;try{low=localStorage.getItem('rotunda-q')==='low';}catch(e){}
 function setQuality(l){
   low=l;try{localStorage.setItem('rotunda-q',l?'low':'high');}catch(e){}
-  pipeline.setQuality(l);avatar.setLook('ghost',l);applyShadows();resize();
+  pipeline.setQuality(l);avatar.setLook('ghost',l);applyShadows();resize();if(warm.done)warm.requeue();
   btnQ.textContent='Quality: '+(l?'Low':'High');btnQ.setAttribute('aria-pressed',String(l));
 }
 /* the one shadow caster of the active scene follows the quality toggle (r128 recompiles the materials by itself) */
@@ -311,7 +312,7 @@ function tick(){
   const gradeLook=kk>0?lerpLook(srcLook,toLook,kk):srcLook,exG=withLook(gradeLook).exposure,po={low,dt};
   if(state.loc==='rotunda')doors.forEach(d=>{
     const g=d.gate,sw=g.sw,eT=peekEnv(sw?sw.to:d.realmIndex()),eF=sw?peekEnv(sw.from):eT;
-    g.u.uLiveB.value=0;if(!eF||!eT){g.u.uLive.value=0;return;}
+    g.u.uLiveB.value=0;if(!sw)releaseSlot(g);if(!eF||!eT){g.u.uLive.value=0;return;}
     /* at rest one live view; during a dial switch BOTH realms render live every frame and the shader crossfades them */
     const view=(e,slot)=>{po.slot=slot;po.mult=low?1:withLook(e.look).exposure/exG;po.exposure=withLook(e.look).exposure;
       po.pre=()=>{if(e.sun)e.sun.castShadow=!low;e.update(t,dt);e.gate.update(t,dt,.4);}; /* same state the realm has once it is the active scene */
@@ -326,16 +327,38 @@ function tick(){
   }
   pipeline.render(scene,camera,gradeLook,dt);
   if(veilUp){
-    const pr=captureProgress();veilRing.style.strokeDashoffset=100-Math.max(8,pr*100);
-    if(pr>=1||performance.now()>VEIL_MAX_MS)liftVeil();
-  }
+    const pr=captureProgress();warm.step(10);if(pr>=1&&warm.done){if(!reh.saved)console.log('REH start',performance.now()|0);rehearse();}
+    veilRing.style.strokeDashoffset=100-Math.max(8,(pr*.4+warm.progress*.4+(reh.door+reh.turn/3)/doors.length*.2)*100);
+    if(reh.done||performance.now()>VEIL_MAX_MS)liftVeil();
+  }else warm.step(6);
   if(!fpsEl.hidden){fpsT+=dt;fpsN++;if(fpsT>=1){fpsEl.textContent=(fpsN/fpsT).toFixed(0)+' fps\n'+renderer.info.render.calls+' draws';fpsT=fpsN=0;}}
 }
+/* Rehearsal behind the veil: face each door and turn its dial a full cycle through the real input path, so the first real
+   turn finds every render target, pipeline state and code path already used. The player pose is restored afterwards. */
+const reh={door:0,turn:0,f:0,saved:null,sw:false,done:false};
+function rehearse(){
+  if(reh.done)return;
+  if(!reh.saved)reh.saved={pos:player.pos.clone(),yaw:player.yaw,pitch:player.pitch};
+  const d=doors[reh.door];if(reh.f===1||reh.f===9)console.log('REH',reh.door,reh.turn,reh.f,performance.now()|0);
+  if(!d||++reh.f>900){const s=reh.saved;player.pos.copy(s.pos);player.yaw=s.yaw;player.pitch=s.pitch;player.vel.set(0,0,0);reh.done=true;return;}
+  const g=d.gate.group,f=d.def.frame;
+  if(reh.f===1){ /* the dial's standing spot (portal/dial.js), looking at the opening */
+    g.localToWorld(player.pos.set(f.half+.65,0,f.front+1.6));player.pos.y=1.7;
+    const c=g.position;player.yaw=Math.atan2(player.pos.x-c.x,player.pos.z-c.z);player.pitch=0;player.vel.set(0,0,0);
+  }
+  if(reh.f===8)interact(player.pos);
+  if(reh.f>8){
+    if(d.gate.sw)reh.sw=true;
+    else if(reh.sw){reh.sw=false;reh.f=7;if(++reh.turn===d.realms.length){reh.turn=0;reh.door++;reh.f=0;}}
+  }
+}
+const warm=createWarm({renderer,rotScene,holder:avatar.holder,isLow:()=>low,sunOf:()=>rotundaSun});
 const api={dbg,state,player,gait,avatar,doors,travel,getEnv,REALMS,renderer,pipeline,get scene(){return scene;},camera};
 /* The veil hides the first captures of every realm; it lifts when they finish, or after a timeout so it can never stick. */
-const VEIL_MAX_MS=15000,veil=document.getElementById('veil'),veilRing=document.getElementById('veilRing');let veilUp=!!veil;
+const VEIL_MAX_MS=60000,veil=document.getElementById('veil'),veilRing=document.getElementById('veilRing');let veilUp=!!veil;
 function liftVeil(){
+  if(!reh.done){reh.f=1e9;rehearse();}
   veilUp=false;endTurbo();window.__rotunda=api;
   if(veil){veil.classList.add('off');setTimeout(()=>veil.remove(),800);}
 }
-setQuality(low);tick();
+bindGame({player,state});setQuality(low);tick();
