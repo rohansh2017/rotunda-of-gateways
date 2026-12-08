@@ -3,6 +3,7 @@ import { instance } from '../models.js';
 import { REALMS } from '../realms/catalog.js';
 import { srgb } from '../materials.js';
 import { registerInteractable } from '../rotunda/props.js';
+import { prepare } from './live.js';
 
 /* One realm dial beside each door. E turns the disc a third of a turn (clockwise) and the door's realm sweeps over to the next
    one in step with it: dial progress -> gate.setProgress (see the dial sweep in portal/shader.js). */
@@ -33,8 +34,12 @@ export function placeDials(doors, rotunda, colliders) {
         anim = { t: 0 }; // claim the dial now; the realm is built first so walking through right after works
         const next = (d.choice + 1) % n;
         import('../realms/index.js').then(r => {
-          r.getEnv(d.realms[next]);
-          d.choice = next; d.gate.setAccent(REALMS[d.realms[next]].accent); d.gate.beginSwitch(d.realms[next], 1); anim.t = 0; anim.go = true;
+          const e = r.getEnv(d.realms[next]), R = window.__rotunda;
+          if (R) prepare(R.renderer, R.camera, e.scene, R.pipeline.low); // programs ready before the first live frame of the incoming realm
+          // start two frames later: the fade must never show a placeholder or a hitch
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            d.choice = next; d.gate.setAccent(REALMS[d.realms[next]].accent); d.gate.beginSwitch(d.realms[next], 1); anim.t = 0; anim.go = true;
+          }));
         });
       },
       update(dt) {

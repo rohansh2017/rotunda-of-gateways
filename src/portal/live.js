@@ -51,9 +51,8 @@ function screenRect(camera, src) {
    from the front; otherwise the live view drops out and the shader uses its cube map.
    o: { low, dt, mult (colour scale between the two scenes' exposures), exposure (of scene, low path), pre() animates scene } */
 export function renderPortal(renderer, camera, src, dst, scene, followers, o) {
-  const S = src.live || (src.live = { rt: null, amt: 0 }), u = src.u;
-  /* dial switch: keep the last live frame (outgoing realm) and fade it out under the sweep, so there is no pop to the cube */
-  if (src.iris()) { S.amt = Math.max(0, S.amt - o.dt * 2.5); u.uLive.value = S.amt; return; }
+  /* o.slot 1 = the incoming realm of a dial switch: its own target (uRTB); both are rendered live every frame of the switch */
+  const slot = o.slot || 0, S = src.live || (src.live = { rt: [null, null], amt: 0 }), u = src.u;
   let rect = false;
   src.group.getWorldQuaternion(q); n.set(0, 0, 1).applyQuaternion(q); src.group.getWorldPosition(p);
   const facing = n.dot(cp.setFromMatrixPosition(camera.matrixWorld).sub(p)) > 0;
@@ -61,7 +60,7 @@ export function renderPortal(renderer, camera, src, dst, scene, followers, o) {
     fr.setFromProjectionMatrix(m1.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     if (fr.intersectsObject(src.portal)) rect = screenRect(camera, src);
   }
-  if (rect === false) { S.amt = u.uLive.value = 0; return; }
+  if (rect === false) { if (slot) u.uLiveB.value = 0; else S.amt = u.uLive.value = 0; return; }
 
   vcam.matrixWorld.multiplyMatrices(xform(src, dst, m1), camera.matrixWorld);
   vcam.matrixWorld.decompose(vcam.position, vcam.quaternion, vcam.scale);
@@ -70,10 +69,10 @@ export function renderPortal(renderer, camera, src, dst, scene, followers, o) {
   followers.forEach(f => f.position.copy(vcam.position));
   renderer.getDrawingBufferSize(sz);
   const s = o.low ? .5 : 1, w = Math.max(1, sz.x * s | 0), h = Math.max(1, sz.y * s | 0);
-  let rt = S.rt;
+  let rt = S.rt[slot];
   if (!rt) {
-    rt = S.rt = new THREE.WebGLMultisampleRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-    rt.samples = o.low ? 0 : 4; u.uRT.value = rt.texture;
+    rt = S.rt[slot] = new THREE.WebGLMultisampleRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    rt.samples = o.low ? 0 : 4; u[slot ? 'uRTB' : 'uRT'].value = rt.texture;
   }
   if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
   if (rect) { rt.scissorTest = true; rt.scissor.set(rect[0] * w | 0, rect[1] * h | 0, Math.ceil(rect[2] * w) + 1, Math.ceil(rect[3] * h) + 1); } else rt.scissorTest = false;
@@ -90,5 +89,8 @@ export function renderPortal(renderer, camera, src, dst, scene, followers, o) {
   renderer.toneMappingExposure = exp; SHARED.uSkip.value = skip;
   kids.forEach(c => { c.visible = true; });
 
-  S.amt = Math.min(1, S.amt + o.dt * 3); u.uLive.value = S.amt; u.uMultL.value = o.mult;
+  if (slot) { u.uLiveB.value = 1; u.uMultLB.value = o.mult; } else { S.amt = Math.min(1, S.amt + o.dt * 3); u.uLive.value = S.amt; u.uMultL.value = o.mult; }
 }
+
+/* build the incoming realm's programs before a dial switch starts, so its first live frame cannot hitch */
+export function prepare(renderer, camera, scene, low) { syncMode(scene, low); renderer.compile(scene, camera); }

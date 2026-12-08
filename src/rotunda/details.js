@@ -24,6 +24,7 @@ export function shadowMesh(list, mat) {
 export const wallShadow = (list, deg, r, rx, rz, k) => { const p = pol(deg, r, 0); list.push([p[0], p[2], rx, rz, (deg + 90) * D2R, k]); };
 
 export function buildSconces(arch, M, fl, glowBatch) {
+  const centers = [];
   SCONCES.forEach(a => {
     const glowTb = new TriBuilder();
     const F = frameAt(a, R - .01, 0), add = (mat, g, x, y, z) => { g.translate(x, y, z); arch.add(mat, g, F); };
@@ -32,8 +33,7 @@ export function buildSconces(arch, M, fl, glowBatch) {
     arch.add(M.brass, new THREE.TubeGeometry(curve, 12, .022, 6), F);
     add(M.brass, lathe([[0, 0], [.03, .01], [.045, .04], [.09, .12], [.1, .15], [.085, .15], [.06, .1], [0, .06]]), 0, 3.2, .58);
     add(M.candle, new THREE.CylinderGeometry(.028, .028, .16, 8), 0, 3.34, .58);
-    /* teardrop flame; two materials flicker out of phase */
-    fl.add(a % 2 ? M.flameA : M.flameB, lathe([[0, 0], [.03, .02], [.045, .07], [.035, .12], [.015, .18], [0, .23]], 8).translate(0, 3.42, .58), F);
+    centers.push(new THREE.Vector3(0, 3.4, .58).applyMatrix4(F)); /* flame base, drawn by flameMesh */
     /* warm wash on the pilaster and the wall around it (additive decal, wrapped on the wall) */
     [[2.9, 3.8, .03, 1], [1.3, 1.9, .3, .6]].forEach(([w, h, z, k]) => {
       const q = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]].map(([sx, sy, u, v]) => glowTb.v([sx * w / 2, 3.5 + sy * h / 2, z], [0, 0, 1], [u, v], [1 * k * .6, .6 * k * .6, .3 * k * .6]));
@@ -41,6 +41,40 @@ export function buildSconces(arch, M, fl, glowBatch) {
     });
     glowBatch.add(M.glow, wrap(glowTb.geometry(), a));
   });
+  return centers;
+}
+
+/* all candle flames in one draw call: camera-facing quads, teardrop shape, hot core to orange rim, noise sway/licking per flame phase */
+export const flameUniforms = { uTime: { value: 0 } };
+export function flameMesh(centers) {
+  const pos = [], cor = [], ph = [], idx = [];
+  centers.forEach((c, i) => {
+    [[-1, 0], [1, 0], [1, 1], [-1, 1]].forEach(([x, y]) => { pos.push(c.x, c.y, c.z); cor.push(x, y); ph.push(i * 2.7 + 1); });
+    idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute(cor, 2)); g.setAttribute('phase', new THREE.Float32BufferAttribute(ph, 1)); g.setIndex(idx);
+  const m = new THREE.ShaderMaterial({
+    uniforms: flameUniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec2 corner; attribute float phase; uniform float uTime; varying vec2 vUv; varying float vP;
+      void main() { vUv = vec2(corner.x, corner.y); vP = phase;
+        float stretch = 1. + .12 * sin(uTime * 11. + phase) * sin(uTime * 4.3 + phase * 2.);
+        vec4 mv = modelViewMatrix * vec4(position, 1.); mv.xy += vec2(corner.x * .09, corner.y * .22 * stretch); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uTime; varying vec2 vUv; varying float vP;
+      void main() {
+        float v = vUv.y, t = uTime + vP;
+        float sway = (sin(t * 7. + v * 5.) * .5 + sin(t * 13.1 + v * 9.) * .3) * v * v * .55; /* tip licks harder than the base */
+        float x = vUv.x - sway;
+        float w = pow(sin(3.14159 * pow(v, .65)), 1.1) * (1. - v * .35) * (.85 + .15 * sin(t * 17.)); /* teardrop half-width */
+        float d = abs(x) / max(w, .001);
+        float a = smoothstep(1., .2, d) * smoothstep(1., .85, v);
+        float core = smoothstep(.45, 0., d) * smoothstep(.4, .05, v);
+        vec3 col = mix(vec3(1., .35, .05), vec3(1., .6, .15), smoothstep(1., .3, d));
+        col = mix(col, vec3(1., .95, .75), core);
+        gl_FragColor = vec4(col * a * (1.1 + .15 * sin(t * 9.)), a);
+      }`
+  });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 3; return mesh;
 }
 
 /* The Eye of Agamotto: almond brass housing, lids, green gem, engraved rings. Faces +z (the spawn). */
@@ -56,7 +90,7 @@ export function buildEye(M) {
   [.17, .215, .255].forEach((r, i) => {
     const parts = [new THREE.TorusGeometry(r, .007 + i * .002, 6, 48)];
     for (let k = 0; k < 18 + i * 6; k++) { const b = new THREE.BoxGeometry(.008, .026, .012), a = k / (18 + i * 6) * Math.PI * 2; b.translate(0, r, 0); b.rotateZ(a); parts.push(b); }
-        const m = new THREE.Mesh(mergeBufferGeometries(parts.map(g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; })), M.brassLight); m.position.z = .045 + i * .008; eye.add(m); rings.push(m);
+        const m = new THREE.Mesh(mergeBufferGeometries(parts.map(g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; })), M.eyeRing); m.position.z = .045 + i * .008; eye.add(m); rings.push(m);
   });
   [-1, 1].forEach(s => { const c = new THREE.Mesh(new THREE.ConeGeometry(.045, .3, 8), M.brass); c.rotation.z = -s * Math.PI / 2; c.position.x = s * .56; eye.add(c); });
   eye.userData = { gem, rings, core };

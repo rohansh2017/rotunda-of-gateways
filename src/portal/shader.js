@@ -12,7 +12,7 @@ void main(){vUv=uv;vLocal=vec3(position.x,position.y+uCy,0.);gl_Position=project
 
 export const PORTAL_FS = `precision highp float;
 ${GLSL_SRGB_TO_LINEAR}
-uniform float uTime,uMix,uDir,uHover,uSel,uFlash,uLow,uHaveA,uHaveB,uMultA,uMultB,uCy,uRadius,uLive,uSkip,uMultL,uFrame;uniform vec2 uRes;uniform sampler2D uRT;
+uniform float uTime,uMix,uDir,uHover,uSel,uFlash,uLow,uHaveA,uHaveB,uMultA,uMultB,uCy,uRadius,uLive,uSkip,uMultL,uFrame,uLiveB,uMultLB;uniform vec2 uRes;uniform sampler2D uRT,uRTB;
 uniform vec2 uDims;uniform vec3 uAccent,uCam,uEye;uniform int uShape;
 uniform samplerCube uCubeA,uCubeB;uniform mat3 uRotA,uRotB;uniform sampler2D uTexA,uTexB;
 varying vec2 vUv;varying vec3 vLocal;
@@ -87,11 +87,10 @@ void main(){
     else b=srgbToLinear(texture2D(uTexB,clamp(vUv,.001,.999)).rgb)*.8;
   }
   }
-  /* dial sweep: the new realm wipes across the opening around the centre (clockwise or not, uDir) with a wide soft edge and a faint glow on it */
-  float q=fract(atan(pn.x,pn.y)/6.28318+.5);q=uDir>0.?q:1.-q;q+=(fbm(vec2(ang*2.,t*.6))-.5)*.05;
-  float sw=.3,fr=mix(-sw,1.+sw,uMix);
-  float inB=uMix<.001?0.:uMix>.999?1.:(1.-smoothstep(fr-sw,fr,q))*mix(smoothstep(0.,.08,q),1.,smoothstep(.8,1.,uMix)); /* the start line of the sweep fades in so it has no hard seam;  at rest the noisy edge must not pull in the empty slot (black star at the centre) */
-  float band=exp(-pow((q-(fr-sw*.5))/(sw*.35),2.))*sin(3.14159*clamp(uMix,0.,1.))*.12;
+  /* dial switch: a full-surface crossfade (both realms are live), eased by the dial; a very soft slow drift keeps the fade from being flat.
+     No edge, no glow. At rest the fade is exactly 0 or 1. */
+  float inB=uMix<.001?0.:uMix>.999?1.:clamp(uMix+(fbm(vLocal.xy*1.3+t*.15)-.5)*.16*sin(3.14159*uMix),0.,1.);
+  float band=0.;
   vec3 col=mix(a,b,inB);
   if(lv>0.){
     vec2 dl=F.xy-vLocal.xy,jx=dFdx(vLocal.xy),jy=dFdy(vLocal.xy);
@@ -100,6 +99,7 @@ void main(){
     vec2 ca2=(inw.x*vec2(jy.y,-jx.y)+inw.y*vec2(-jy.x,jx.x))/det*ok*rimK*.04;
     vec2 uv0=(gl_FragCoord.xy+pxo)/uRes;
     vec3 L=vec3(texture2D(uRT,clamp(uv0+ca2/uRes,.001,.999)).r,texture2D(uRT,clamp(uv0,.001,.999)).g,texture2D(uRT,clamp(uv0-ca2/uRes,.001,.999)).b)*uMultL;
+    if(inB>0.&&uLiveB>.5){vec3 Lb=vec3(texture2D(uRTB,clamp(uv0+ca2/uRes,.001,.999)).r,texture2D(uRTB,clamp(uv0,.001,.999)).g,texture2D(uRTB,clamp(uv0-ca2/uRes,.001,.999)).b)*uMultLB;L=mix(L,Lb,inB);}
     col=mix(col,L,lv); /* true colours: after the crossing this is exactly what the camera sees */
   }
 

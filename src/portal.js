@@ -111,7 +111,7 @@ function buildGate(shape,accent,tex,opts){
   const mk=()=>({value:placeholder}),rot=()=>({value:new THREE.Matrix3()});
   const u={uTime:{value:0},uMix:{value:0},uDir:{value:1},uHover:{value:0},uSel:{value:0},uFlash:{value:0},uLow:{value:0},uCy:{value:D.cy},uRadius:{value:isReturn?12:20},
     uHaveA:{value:0},uHaveB:{value:0},uMultA:{value:1},uMultB:{value:1},uDims:{value:new THREE.Vector2(D.w,D.h)},uEye:{value:new THREE.Vector3(0,1.7,isReturn?-.6:-2.5)} /* closer eye = wider view through the ring */,
-    uCam:{value:new THREE.Vector3()},uAccent:{value:srgb(accent)},uShape:{value:shape},uCubeA:mk(),uCubeB:mk(),uRotA:rot(),uRotB:rot(),uTexA:{value:tex},uTexB:{value:tex},uFrame:{value:shape===0?.2:.03},uLive:{value:0},uMultL:{value:1},uRT:{value:null},...SHARED};
+    uCam:{value:new THREE.Vector3()},uAccent:{value:srgb(accent)},uShape:{value:shape},uCubeA:mk(),uCubeB:mk(),uRotA:rot(),uRotB:rot(),uTexA:{value:tex},uTexB:{value:tex},uFrame:{value:shape===0?.2:.03},uLive:{value:0},uMultL:{value:1},uRT:{value:null},uRTB:{value:null},uLiveB:{value:0},uMultLB:{value:1},...SHARED};
   const portal=new THREE.Mesh(new THREE.PlaneGeometry(D.w,D.h),new THREE.ShaderMaterial({uniforms:u,vertexShader:PORTAL_VS,fragmentShader:PORTAL_FS,side:THREE.DoubleSide,toneMapped:false,extensions:{derivatives:true}}));
   portal.position.y=D.cy;g.add(portal);
   const basics=[],emis=[],spinners=[];
@@ -128,7 +128,7 @@ function buildGate(shape,accent,tex,opts){
 
   /* two view slots (A = current, B = incoming during the iris); each holds a captured view or null */
   const slots=[null,null],inv=new THREE.Matrix4();
-  let clock=0,flash=0,lowNow=null,trans=false,burstE=0;
+  let clock=0,flash=0,lowNow=null,trans=false,burstE=0,cur=-1,sw=null; /* cur: realm shown, sw: {from,to} while a dial switch runs */
   const motion=reduceMotion?.25:1;
   function bindSlot(k){
     const v=slots[k],S=k?'B':'A';
@@ -148,14 +148,14 @@ function buildGate(shape,accent,tex,opts){
   const setView=(k,v)=>{slots[k]=v;};
   if(isReturn&&ownRealm>=0)setView(0,rotundaView(REALMS[ownRealm].door,2));
 
-  const gate={group:g,portal,u,iris:()=>!!trans,dims:D,halfW:D.w/2-.2,light,shape,accent:accentNow,accentTo,
+  const gate={group:g,portal,u,iris:()=>!!trans,get sw(){return sw;},dims:D,halfW:D.w/2-.2,light,shape,accent:accentNow,accentTo,
     setAccent(c){setSRGB(accentTo,c);},
     /* show realm ri at once (no transition) */
-    setRealm(ri){setView(0,realmView(ri,1));setView(1,null);u.uMix.value=0;trans=false;},
+    setRealm(ri){cur=ri;sw=null;setView(0,realmView(ri,1));setView(1,null);u.uMix.value=0;trans=false;},
     /* dial.js drives a switch: begin (incoming realm in slot B, sweep direction), setProgress 0..1 each frame, end hands the view to slot A */
-    beginSwitch(ri,dir){if(trans)gate.endSwitch();setView(1,realmView(ri,1));u.uTexB.value=previewTex(ri);u.uDir.value=dir;trans=true;gate.burst();},
+    beginSwitch(ri,dir){if(trans)gate.endSwitch();sw={from:cur,to:ri};setView(1,realmView(ri,1));u.uTexB.value=previewTex(ri);u.uDir.value=dir;trans=true;gate.burst();},
     setProgress(p){u.uMix.value=p;},
-    endSwitch(){if(!trans)return;setView(0,slots[1]);setView(1,null);u.uTexA.value=u.uTexB.value;u.uMix.value=0;trans=false;},
+    endSwitch(){if(!trans)return;cur=sw.to;sw=null;setView(0,slots[1]);setView(1,null);u.uTexA.value=u.uTexB.value;u.uMix.value=0;trans=false;},
     burst(){if(!reduceMotion){flash=1;burstE=1;}},
     update(t,dt,boost){
       boost=boost||0;clock+=dt*motion;glowTime.value=clock;

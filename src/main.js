@@ -310,10 +310,13 @@ function tick(){
   else if(state.env)near(state.env.gate,rotundaLook);
   const gradeLook=kk>0?lerpLook(srcLook,toLook,kk):srcLook,exG=withLook(gradeLook).exposure,po={low,dt};
   if(state.loc==='rotunda')doors.forEach(d=>{
-    const e=peekEnv(d.realmIndex()),g=d.gate;if(!e){g.u.uLive.value=0;return;}
-    po.mult=low?1:withLook(e.look).exposure/exG;po.exposure=withLook(e.look).exposure;
-    po.pre=()=>{if(e.sun)e.sun.castShadow=!low;e.update(t,dt);e.gate.update(t,dt,.4);}; /* same state the realm has once it is the active scene */
-    renderPortal(renderer,camera,g,e.gate,e.scene,e.followers,po);
+    const g=d.gate,sw=g.sw,eT=peekEnv(sw?sw.to:d.realmIndex()),eF=sw?peekEnv(sw.from):eT;
+    g.u.uLiveB.value=0;if(!eF||!eT){g.u.uLive.value=0;return;}
+    /* at rest one live view; during a dial switch BOTH realms render live every frame and the shader crossfades them */
+    const view=(e,slot)=>{po.slot=slot;po.mult=low?1:withLook(e.look).exposure/exG;po.exposure=withLook(e.look).exposure;
+      po.pre=()=>{if(e.sun)e.sun.castShadow=!low;e.update(t,dt);e.gate.update(t,dt,.4);}; /* same state the realm has once it is the active scene */
+      renderPortal(renderer,camera,g,e.gate,e.scene,e.followers,po);};
+    view(eF,0);if(sw)view(eT,1);
   });
   else if(state.env){
     const e=state.env,d=doors[state.fromDoor];
