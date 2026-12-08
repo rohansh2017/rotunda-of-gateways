@@ -1,10 +1,18 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { TAU, clamp, lerp, mulberry, fract, hash2, vnoise, fbm, canvasTex, spriteTex } from './util.js';
+import { setRealmShadows } from './realms/common.js';
 import { rotunda, H, colliders, updateRotunda, setShadows } from './rotunda.js';
 import { REALMS, previewTex } from './realms/catalog.js';
 import { doors, doorGroups } from './doors.js';
 import { getEnv } from './realms/index.js';
+import { SHARED } from './portal.js';
+import { xform, renderPortal } from './portals.js';
 
 const $=s=>document.querySelector(s);
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -13,6 +21,7 @@ const stage=$('#stage');
 let renderer;
 try{ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'}); }
 catch(err){ $('#nogl').hidden=false; throw err; }
+renderer.info.autoReset=false; /* count the whole frame (portal views + bloom), not just the last pass */
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap; /* per-light castShadow is toggled by quality */
 renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -23,9 +32,18 @@ const rotScene=new THREE.Scene();
 rotScene.background=new THREE.Color(0x070403);
 let scene=rotScene; /* the active scene */
 const camera=new THREE.PerspectiveCamera(70,1,0.1,900);
+/* bloom in display space: the sRGB target makes RenderPass output identical to a direct render (tone map + encode happen there), so passes stay raw and the portal shader is untouched */
+const MS=renderer.capabilities.isWebGL2;
+const cRT=new (MS?THREE.WebGLMultisampleRenderTarget:THREE.WebGLRenderTarget)(1,1,{format:THREE.RGBAFormat});
+if(MS)cRT.samples=4;cRT.texture.encoding=THREE.sRGBEncoding;
+const composer=new EffectComposer(renderer,cRT),renderPass=new RenderPass(rotScene,camera);
+const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.35,.4,.93); /* strength, radius, threshold (display luminance) */
+composer.addPass(renderPass);composer.addPass(bloom);composer.addPass(new ShaderPass(CopyShader)); /* copy: UnrealBloomPass's own screen blit would tone map twice */
+let bloomOn=true;
+const BL=[[.35,.93],[.3,.95],[.6,.72]]; /* [strength,threshold]: rotunda, bright snow, dark realms */
 function resize(){
   const w=stage.clientWidth||window.innerWidth,h=stage.clientHeight||window.innerHeight;
-  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  renderer.setSize(w,h,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
 }
 window.addEventListener('resize',resize);resize();
 
@@ -112,7 +130,7 @@ btnReturn.addEventListener('click',()=>travel('rotunda'));
 let low=false;try{low=localStorage.getItem('rotunda-q')==='low';}catch(e){}
 function setQuality(l){
   low=l;try{localStorage.setItem('rotunda-q',l?'low':'high');}catch(e){}
-  renderer.setPixelRatio(l?1:Math.min(window.devicePixelRatio||1,1.5));setShadows(!l);resize();
+  renderer.setPixelRatio(l?1:Math.min(window.devicePixelRatio||1,1.5));setShadows(!l);setRealmShadows(!l);resize();
   btnQ.textContent='Quality: '+(l?'Low':'High');btnQ.setAttribute('aria-pressed',String(l));
 }
 btnQ.addEventListener('click',()=>setQuality(!low));
@@ -164,6 +182,7 @@ addEventListener('keydown',e=>{
   else if(k==='enter'){const a=document.activeElement;if(a&&a.tagName==='BUTTON'&&a.id!=='btnStep'&&!a.classList.contains('door')&&!a.classList.contains('card'))return;e.preventDefault();stepThrough();}
   else if(k==='q')setQuality(!low);
   else if(k==='f')toggleFps();
+  else if(k==='b')bloomOn=!bloomOn;
   else if(k==='o'){if(!state.busy)setMode(state.mode==='orbit'?'walk':'orbit');}
   else if(k==='escape'){auto=null;selectDoor(-1);}
 });
@@ -195,20 +214,29 @@ async function travel(kind,arg){
   await wait(180);fade.classList.remove('on');await wait(reduceMotion?60:700);
   state.busy=false;
 }
-function enterRealm(di,ri){
+/* seam: walk-through switch, the player is carried through the same transform the portal view used (no fade, no spawn reset) */
+const NEAR=.2,Y=new V3(0,1,0); /* switch this far in front of the plane so the camera near plane never shows what is behind it */
+let hid=null; /* arrival gate whose back face is hidden until the player is clear of it */
+const loc=g=>g.group.worldToLocal(tmp.copy(player.pos)).multiplyScalar(g.group.scale.x); /* player in gate space, metres */
+function cross(a,b){
+  const T=xform(a,b,new THREE.Matrix4()),y=player.pos.y,dy=Math.atan2(T.elements[8],T.elements[0]);
+  player.pos.applyMatrix4(T);player.pos.y=y;player.yaw+=dy;player.vel.applyAxisAngle(Y,dy);
+  hid=b;b.portal.visible=false;return loc(b).z;
+}
+function enterRealm(di,ri,seam){
   const e=getEnv(ri);
   state.loc='env';state.realm=ri;state.fromDoor=di;state.env=e;
-  scene=e.scene;
-  player.pos.set(e.spawn.x,1.7,e.spawn.z);player.yaw=e.spawn.yaw;player.pitch=0;player.vel.set(0,0,0);e.prevZ=1;
+  if(seam){e.prevZ=cross(doors[di].gate,e.gate);scene=e.scene;}
+  else{scene=e.scene;player.pos.set(e.spawn.x,1.7,e.spawn.z);player.yaw=e.spawn.yaw;player.pitch=0;player.vel.set(0,0,0);e.prevZ=1;}
   selectDoor(-1);dock.hidden=true;btnReturn.hidden=false;whereEl.textContent=REALMS[ri].name;
   showHint('Walk back through the ring to return to the rotunda',7000);
   setMode('walk');
 }
-function leaveRealm(){
+function leaveRealm(seam){
   const e=state.env,d=doors[state.fromDoor];
+  if(seam)d.prevZ=cross(e.gate,d.gate);
+  else{const p=d.gate.group.localToWorld(new V3(0,1.7,2.8));player.pos.copy(p);player.vel.set(0,0,0);player.yaw=Math.atan2(p.x,p.z);player.pitch=0;d.prevZ=1;}
   scene=rotScene;
-  const p=d.gate.group.localToWorld(new V3(0,1.7,2.8));player.pos.copy(p);player.vel.set(0,0,0);
-  player.yaw=Math.atan2(p.x,p.z);player.pitch=0;d.prevZ=1;
   state.loc='rotunda';state.realm=-1;state.env=null;
   dock.hidden=false;btnReturn.hidden=true;whereEl.textContent='Sanctum rotunda';
   selectDoor(d.i);setMode('walk');
@@ -258,16 +286,11 @@ function move(dt){
 }
 function checkGates(){
   if(state.busy||state.mode!=='walk')return;
-  if(state.loc==='rotunda'){
-    for(const d of doors){
-      const l=d.gate.group.worldToLocal(tmp.copy(player.pos));
-      const crossed=d.prevZ>0&&l.z<=0&&Math.abs(l.x)<gateHalf(d.gate);d.prevZ=l.z;
-      if(crossed){travel('env',d.i);return;}
-    }
-  }else if(state.env){
-    const e=state.env,l=e.gate.group.worldToLocal(tmp.copy(player.pos));
-    const crossed=e.prevZ>0&&l.z<=0&&Math.abs(l.x)<gateHalf(e.gate);e.prevZ=l.z;
-    if(crossed)travel('rotunda');
+  if(hid){const z=loc(hid).z;if(z>0||z<-.5){hid.portal.visible=true;hid=null;}}
+  const gates=state.loc==='rotunda'?doors.map(d=>[d,d.gate]):state.env?[[state.env,state.env.gate]]:[];
+  for(const[o,g]of gates){
+    const l=loc(g),crossed=o.prevZ>NEAR&&l.z<=NEAR&&Math.abs(l.x)<gateHalf(g);o.prevZ=l.z;
+    if(crossed){auto=null;if(state.loc==='rotunda')enterRealm(o.i,o.realmIndex(),true);else leaveRealm(true);return;}
   }
 }
 
@@ -276,7 +299,7 @@ const clock=new THREE.Clock();let frame=0;
 function tick(){
   requestAnimationFrame(tick);
   const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;frame++;
-  move(dt);checkGates();
+  renderer.info.reset();move(dt);checkGates();
   if(state.mode==='walk'){
     camera.position.copy(player.pos);camera.rotation.order='YXZ';camera.rotation.set(player.pitch,player.yaw,0);
   }else{
@@ -292,8 +315,13 @@ function tick(){
   }else if(state.env){
     state.env.update(t,dt);state.env.gate.update(t,dt,.4);
   }
-  renderer.render(scene,camera);
+  renderer.getDrawingBufferSize(SHARED.uRes.value);camera.updateMatrixWorld();
+  if(state.loc==='rotunda')doors.forEach(d=>{if(d.gate.u.uLive.value<=0)return;const ri=d.realmIndex(),e=getEnv(ri);d.gate.u.uGain.value=REALMS[ri].portalGain||1;renderPortal(renderer,camera,d.gate,e.gate,e.scene,e.followers,low,()=>e.update(t,dt));});
+  else if(state.env)renderPortal(renderer,camera,state.env.gate,doors[state.fromDoor].gate,rotScene,[],low,()=>{updateRotunda(t);doors.forEach(d=>d.update(t,dt,false));});
+  if(bloomOn){[bloom.strength,bloom.threshold]=BL[state.loc==='rotunda'?0:REALMS[state.realm].name==='Snow Peak'?1:2];renderPass.scene=scene;composer.render();}else renderer.render(scene,camera);
   if(!fpsEl.hidden){fpsT+=dt;fpsN++;if(fpsT>=1){fpsEl.textContent=(fpsN/fpsT).toFixed(0)+' fps\n'+renderer.info.render.calls+' draws';fpsT=fpsN=0;}}
 }
-window.__rotunda={state,player,doors,travel,getEnv,REALMS,renderer,get scene(){return scene;},camera};
-refreshDock();selectDoor(-1);setMode('walk');setQuality(low);tick();
+window.__rotunda={state,player,doors,travel,getEnv,REALMS,renderer,composer,bloom,get bloomOn(){return bloomOn;},set bloomOn(v){bloomOn=v;},get scene(){return scene;},camera};
+refreshDock();selectDoor(-1);setMode('walk');setQuality(low);
+doors.forEach(d=>{const e=getEnv(d.realmIndex());renderer.compile(e.scene,camera);}); /* no hitch on the first look */
+tick();

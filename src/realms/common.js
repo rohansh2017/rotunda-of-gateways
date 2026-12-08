@@ -36,5 +36,15 @@ const crackTex=canvasTex(512,512,(g,w,h)=>{
 });
 const flicker=(light,base,t,s)=>{light.intensity=base*(.8+.2*Math.sin(t*8+s)*Math.sin(t*3.1+s*2));};
 
+/* static sun shadow: the map is rendered once (realm casters never move) and only for quality high; ext = half-size of the area it covers */
+let shadowsOn=true;const suns=[];
+function sunShadow(l,ext,casters,receivers){
+  const s=l.shadow,c=s.camera,d=l.position.length();
+  s.mapSize.set(1024,1024);c.left=c.bottom=-ext;c.right=c.top=ext;c.near=d-ext*1.5;c.far=d+ext*1.5;c.updateProjectionMatrix();
+  s.bias=-.0005;s.normalBias=.05;s.autoUpdate=false;s.needsUpdate=true;
+  casters.forEach(m=>m.castShadow=true);receivers.forEach(m=>m.receiveShadow=true);
+  l.castShadow=shadowsOn;suns.push(l);
+}
+const setRealmShadows=on=>{shadowsOn=on;suns.forEach(l=>{l.castShadow=on;l.shadow.needsUpdate=true;});};
 
-export { drift, jagged, crackTex, flicker };
+export { drift, jagged, crackTex, flicker, sunShadow, setRealmShadows };

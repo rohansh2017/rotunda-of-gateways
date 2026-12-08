@@ -3,6 +3,7 @@ import { TAU, clamp, lerp, mulberry, fract, hash2, vnoise, fbm, canvasTex, sprit
 import { rotunda, R, onWall } from './rotunda.js';
 import { REALMS, previewTex } from './realms/catalog.js';
 import { buildGate } from './portal.js';
+import { getEnv } from './realms/index.js';
 
 const DOOR_DEFS=[
   {name:'Ring of Sparks',shape:0,angle:210},
@@ -19,7 +20,7 @@ const doors=DOOR_DEFS.map((def,i)=>{
     realmIndex(){return realms[d.choice];},
     setChoice(k){
       if(k===d.choice)return;
-      gate.u.uTexA.value=previewTex(realms[d.choice]);gate.u.uTexB.value=previewTex(realms[k]);gate.u.uMix.value=0;
+      gate.u.uTexA.value=previewTex(realms[d.choice]);gate.u.uTexB.value=previewTex(realms[k]);gate.u.uMix.value=0;gate.u.uLive.value=0;
       d.trans={t:0};d.choice=k;gate.setAccent(REALMS[realms[k]].accent);
     },
     update(t,dt,hovered){
@@ -27,7 +28,8 @@ const doors=DOOR_DEFS.map((def,i)=>{
       d.sel=lerp(d.sel,d.selected?1:0,1-Math.exp(-dt*6));
       gate.u.uHover.value=d.hover;gate.u.uSel.value=d.sel;
       if(d.trans){d.trans.t+=dt/.9;const e=clamp(d.trans.t,0,1);gate.u.uMix.value=e*e*(3-2*e);
-        if(d.trans.t>=1){gate.u.uTexA.value=gate.u.uTexB.value;gate.u.uMix.value=1;d.trans=null;}}
+        if(d.trans.t>=1){gate.u.uTexA.value=gate.u.uTexB.value;gate.u.uMix.value=1;d.trans=null;getEnv(realms[d.choice]);}} /* build the realm after the preview crossfade, then fade the live view in */
+      else gate.u.uLive.value=Math.min(1,gate.u.uLive.value+dt*2);
       gate.update(t,dt,Math.max(d.hover*.6,d.sel));
     }
   };

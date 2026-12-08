@@ -7,7 +7,7 @@ import { instance } from './models.js';
 const PORTAL_VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
 const PORTAL_FS=[
 'precision highp float;',
-'uniform float uTime,uMix,uHover,uSel;uniform sampler2D uTexA,uTexB;uniform vec3 uAccent;uniform int uShape;varying vec2 vUv;',
+'uniform float uTime,uMix,uHover,uSel,uLive,uSkip,uGain;uniform sampler2D uTexA,uTexB,uRT;uniform vec2 uRes;uniform vec3 uAccent;uniform int uShape;varying vec2 vUv;',
 'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
 'float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}',
 'float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p*=2.02;a*=.5;}return v;}',
@@ -24,6 +24,8 @@ const PORTAL_FS=[
 '  vec2 warp=vec2(fbm(q+vec2(uTime*.25,0.)),fbm(q+vec2(5.2,uTime*.2)))-.5;',
 '  vec2 uv=clamp(vUv+warp*(.07+.05*uHover),.001,.999);',
 '  vec3 col=mix(texture2D(uTexA,uv).rgb,texture2D(uTexB,uv).rgb,uMix);',
+'  float lv=uLive*(1.-uSkip)*(gl_FrontFacing?1.:0.);', /* live view: screen space, small warp near the rim; preview on the back face or while another portal renders */
+'  if(lv>0.){vec2 su=gl_FragCoord.xy/uRes+warp*(.006+.05*(1.-smoothstep(0.,.35,m)))*(1.+uHover);col=mix(col,texture2D(uRT,clamp(su,.001,.999)).rgb*uGain,lv);}',
 '  float sw=sin(ang*3.+rad*14.-uTime*1.6+fbm(q*2.)*4.)*.5+.5;',
 '  float ring=smoothstep(.55,.0,abs(fract(rad*5.-uTime*.35)-.5)*2.);',
 '  col+=uAccent*(sw*.22+ring*.1);',
@@ -64,6 +66,8 @@ const runeRingTex=canvasTex(512,512,(g,w,h)=>{
   g.beginPath();for(let i=0;i<=6;i++){const a=i*2*TAU/6-Math.PI/2;const x=c+Math.cos(a)*c*.55,y=c+Math.sin(a)*c*.55;i?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();
 },{srgb:false});
 
+/* uniforms shared by every portal: drawing-buffer size, and 1 while a virtual view renders (no recursion) */
+const SHARED={uRes:{value:new THREE.Vector2(1,1)},uSkip:{value:0}};
 const GATE_DIMS=[{w:4.4,h:4.4,cy:2.5},{w:3.2,h:5.0,cy:2.5},{w:3.0,h:4.6,cy:2.3}];
 const stoneMat=new THREE.MeshStandardMaterial({color:0x3a2a22,roughness:.6,metalness:.25});
 
@@ -122,7 +126,7 @@ function buildGate(shape,accent,tex,opts){
   opts=opts||{};
   const D=GATE_DIMS[shape],g=new THREE.Group();
   const accentNow=new THREE.Color(accent),accentTo=new THREE.Color(accent);
-  const u={uTime:{value:0},uMix:{value:1},uTexA:{value:tex},uTexB:{value:tex},uAccent:{value:new THREE.Color(accent)},uShape:{value:shape},uHover:{value:0},uSel:{value:0}};
+  const u={uTime:{value:0},uMix:{value:1},uTexA:{value:tex},uTexB:{value:tex},uAccent:{value:new THREE.Color(accent)},uShape:{value:shape},uHover:{value:0},uSel:{value:0},uLive:{value:1},uGain:{value:1},uRT:{value:null},...SHARED};
   const portal=new THREE.Mesh(new THREE.PlaneGeometry(D.w,D.h),new THREE.ShaderMaterial({uniforms:u,vertexShader:PORTAL_VS,fragmentShader:PORTAL_FS,side:THREE.DoubleSide}));
   portal.position.y=D.cy;g.add(portal);
   const basics=[],emis=[],spinners=[];
@@ -171,4 +175,4 @@ function buildGate(shape,accent,tex,opts){
 }
 
 
-export { PORTAL_VS, PORTAL_FS, archPts, resample, runeStrip, runeRingTex, GATE_DIMS, stoneMat, buildGate, buildFrame };
+export { PORTAL_VS, PORTAL_FS, archPts, resample, runeStrip, runeRingTex, GATE_DIMS, stoneMat, buildGate, buildFrame, SHARED };

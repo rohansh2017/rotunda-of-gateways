@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TAU, clamp, lerp, mulberry, fract, hash2, vnoise, fbm, canvasTex, spriteTex } from '../util.js';
 import { followers, skyDome, starField } from '../sky.js';
 import { brass, floorTex } from '../rotunda.js';
-import { drift, jagged, crackTex, flicker } from './common.js';
+import { drift, jagged, crackTex, flicker, sunShadow } from './common.js';
 
 /* 7 Nebula Dais */
 export default function build(){
@@ -25,7 +25,8 @@ export default function build(){
   const topD=new THREE.Mesh(new THREE.CircleGeometry(12,64),fm);topD.rotation.x=-Math.PI/2;topD.position.y=.01;g.add(topD);
   const under=new THREE.Mesh(jagged(new THREE.ConeGeometry(12,16,24,5),2.5,.3,3),new THREE.MeshStandardMaterial({color:0x1a1428,roughness:1,flatShading:true}));under.rotation.x=Math.PI;under.position.y=-9.2;g.add(under);
   const stone=new THREE.MeshStandardMaterial({color:0x4a3f66,roughness:.7,flatShading:true});
-  for(let i=0;i<7;i++){const a=i/7*TAU,h=2.5+r()*4,p=new THREE.Mesh(jagged(new THREE.CylinderGeometry(.5,.6,h,8,3),.2,1.5,i),stone);p.position.set(Math.cos(a)*9,h/2,Math.sin(a)*9);g.add(p);}
+  const cs=[]; /* shadow casters */
+  for(let i=0;i<7;i++){const a=i/7*TAU,h=2.5+r()*4,p=new THREE.Mesh(jagged(new THREE.CylinderGeometry(.5,.6,h,8,3),.2,1.5,i),stone);p.position.set(Math.cos(a)*9,h/2,Math.sin(a)*9);g.add(p);cs.push(p);}
   const planet=new THREE.Mesh(new THREE.SphereGeometry(40,48,32),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,map:canvasTex(16,256,(c,w,h)=>{const gr=c.createLinearGradient(0,0,0,h);['#7a4a8a','#d9967a','#b86a8a','#f0c0a0','#8a5a9a','#e6a98a','#6a4a86'].forEach((s,i,a)=>gr.addColorStop(i/(a.length-1),s));c.fillStyle=gr;c.fillRect(0,0,w,h);for(let y=0;y<h;y+=5){c.fillStyle='rgba(255,255,255,'+r()*.12+')';c.fillRect(0,y,w,2);}})}));
   planet.position.set(-130,50,-220);g.add(planet);
   const rg=new THREE.RingGeometry(54,86,96,1);const rp=rg.attributes.position,ru=rg.attributes.uv;
@@ -37,7 +38,7 @@ export default function build(){
   const shards=[];
   for(let i=0;i<40;i++){const a=r()*TAU,d=15+r()*28,s=.3+r()*1.5,m=new THREE.Mesh(new THREE.OctahedronGeometry(s),stone);m.position.set(Math.cos(a)*d,-6+r()*22,Math.sin(a)*d);g.add(m);shards.push({m,y:m.position.y,ph:r()*TAU});}
   g.add(new THREE.HemisphereLight(0xa890ff,0x1a1030,.6));
-  const key=new THREE.DirectionalLight(0xffe6f4,1.1);key.position.set(-60,40,-80);g.add(key);
+  const key=new THREE.DirectionalLight(0xffe6f4,1.1);key.position.set(-60,40,-80);g.add(key);sunShadow(key,14,cs,cs.concat(topD));
   const gold=new THREE.PointLight(0xffd890,1,22,1.3);gold.position.set(0,4,0);g.add(gold);
   const sp=drift(300,{sx:40,h:20,sz:40,y0:-2,vy:.2,sway:.6,size:.13,color:0xf0d0ff,add:true});g.add(sp.points);
   return {group:g,fog:{color:0x120a2a,density:.0015},bg:0x120a2a,spawn:{x:0,z:5,yaw:0},gateZ:10.2,bounds:10.8,update:(t,dt)=>{

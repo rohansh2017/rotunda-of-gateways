@@ -3,15 +3,15 @@ import { TAU, clamp, lerp, mulberry, fract, hash2, vnoise, fbm, canvasTex, sprit
 
 /* ---------- realm catalogue and painted previews (shown inside the doors) ---------- */
 const REALMS=[
-  {name:'Snow Peak',      door:0,accent:0x9fd8ff,css:'#9fd8ff'},
-  {name:'Aurora Lake',    door:0,accent:0x6dffb0,css:'#6dffb0'},
-  {name:'Ice Cavern',     door:0,accent:0x66e0ff,css:'#66e0ff'},
+  {name:'Snow Peak',      door:0,accent:0x9fd8ff,css:'#9fd8ff',portalGain:.6},
+  {name:'Aurora Lake',    door:0,accent:0x6dffb0,css:'#6dffb0',portalGain:1.15},
+  {name:'Ice Cavern',     door:0,accent:0x66e0ff,css:'#66e0ff',portalGain:.8},
   {name:'Dark Dimension', door:1,accent:0xff5a2a,css:'#ff5a2a'},
-  {name:'Desert Dusk',    door:1,accent:0xffa04a,css:'#ffa04a'},
+  {name:'Desert Dusk',    door:1,accent:0xffa04a,css:'#ffa04a',portalGain:.85},
   {name:'Ember Canyon',   door:1,accent:0xff7a2a,css:'#ff7a2a'},
   {name:'Neon Rooftop',   door:2,accent:0xff4fd8,css:'#ff4fd8'},
   {name:'Nebula Dais',    door:2,accent:0xb48cff,css:'#b48cff'},
-  {name:'Mirror Dimension',door:2,accent:0x4ff0e0,css:'#4ff0e0'}
+  {name:'Mirror Dimension',door:2,accent:0x4ff0e0,css:'#4ff0e0',portalGain:.9}
 ];
 function vgrad(g,w,h,stops){const gr=g.createLinearGradient(0,0,0,h);stops.forEach(s=>gr.addColorStop(s[0],s[1]));g.fillStyle=gr;g.fillRect(0,0,w,h);}
 function poly(g,pts,fill){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fillStyle=fill;g.fill();}

@@ -110,11 +110,41 @@ const windowTex=canvasTex(256,512,(g,w,h)=>{
   g.beginPath();g.arc(w/2,w/2+8,w/4,Math.PI,0);g.stroke();
   path();g.strokeStyle='#b98a3a';g.lineWidth=12;g.stroke();
 });
-[0,30,60,120,150,180,240,300].forEach(a=>{
+const WIN=[0,30,60,120,150,180,240,300];
+WIN.forEach(a=>{
   const w=new THREE.Mesh(new THREE.PlaneGeometry(2,4),new THREE.MeshBasicMaterial({map:windowTex,transparent:true,alphaTest:.4,color:0xffffff}));
   const grp=new THREE.Group();grp.position.copy(onWall(a,R-.04));grp.position.y=5.5;grp.lookAt(0,5.5,0);
   grp.add(w);rotunda.add(grp);
 });
+
+/* window light shafts: one merged geometry, a prism per window running along the sun direction down to the floor, plus a floor pool.
+   Additive, depthWrite off; alpha fades along the length, toward the prism edges, when edge-on to the view, and near the camera. */
+const SHAFT_U={uTime:{value:0}};
+{
+  const pos=[],uv=[],kind=[],SX=.5,SY=-.87; /* sun direction: inward .5, down .87 */
+  const quad=(P,UV,k)=>[0,1,2,0,2,3].forEach(i=>{pos.push(...P[i]);uv.push(...UV[i]);kind.push(k);});
+  WIN.forEach(a=>{
+    const c=Math.cos(toRad(a)),s=Math.sin(toRad(a));
+    const pt=(x,y,t)=>{const L=t*y/-SY,o=(R-.1)-L*SX;return [c*o+s*x,Math.max(y+L*SY,.02),s*o-c*x];}; /* x along the wall, y window height, t=1 lands on the floor */
+    const A=(x,y)=>pt(x,y,0),B=(x,y)=>pt(x,y,1);
+    quad([A(-.95,3.6),A(.95,3.6),B(.95,3.6),B(-.95,3.6)],[[0,0],[1,0],[1,1],[0,1]],0);
+    quad([A(-.95,7.2),A(.95,7.2),B(.95,7.2),B(-.95,7.2)],[[0,0],[1,0],[1,1],[0,1]],0);
+    quad([A(-.95,3.6),A(-.95,7.2),B(-.95,7.2),B(-.95,3.6)],[[0,0],[1,0],[1,1],[0,1]],0);
+    quad([A(.95,3.6),A(.95,7.2),B(.95,7.2),B(.95,3.6)],[[0,0],[1,0],[1,1],[0,1]],0);
+    quad([B(-.95,3.6),B(.95,3.6),B(.95,7.2),B(-.95,7.2)],[[0,0],[1,0],[1,1],[0,1]],1);
+  });
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('kind',new THREE.Float32BufferAttribute(kind,1));g.computeVertexNormals();
+  const shafts=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:SHAFT_U,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+    vertexShader:'attribute float kind;varying vec2 vUv;varying vec3 vW,vN;varying float vK;void main(){vUv=uv;vK=kind;vW=position;vN=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:['uniform float uTime;varying vec2 vUv;varying vec3 vW,vN;varying float vK;void main(){',
+      'vec3 V=normalize(cameraPosition-vW);float e=smoothstep(.0,.3,vUv.x)*smoothstep(1.,.7,vUv.x); /* soft sides */',
+      'float a=e*smoothstep(0.,.12,vUv.y)*pow(1.-vUv.y,1.3)*pow(abs(dot(normalize(vN),V)),1.5); /* edge-on and ends fade */',
+      'if(vK>.5)a=e*smoothstep(0.,.3,vUv.y)*smoothstep(1.,.7,vUv.y)*.5; /* floor pool */',
+      'a*=smoothstep(.8,3.5,distance(cameraPosition,vW))*(.8+.2*sin(vW.y*3.+vW.x*2.+vW.z*2.+uTime*.6)); /* not near the camera; slow shimmer */',
+      'gl_FragColor=vec4(vec3(1.,.82,.52)*a*1.3,1.);}'].join('\n')}));
+  shafts.frustumCulled=false;shafts.renderOrder=2;rotunda.add(shafts);
+}
 
 /* round window, warm key light behind the spawn point */
 const roundTex=canvasTex(512,512,(g,w,h)=>{
@@ -188,6 +218,7 @@ rotunda.add(hemi,keyLight);
 
 const setShadows=on=>{spot.castShadow=on;};
 function updateRotunda(t){
+  SHAFT_U.uTime.value=t;
   eye.children.forEach((c,i)=>{if(c.geometry&&c.geometry.type==='TorusGeometry'){c.rotation.x+=.004*(i+1);c.rotation.y+=.003*(3-i);}});
   eye.position.y=1.95+Math.sin(t*1.2)*.06;
   flames.forEach(f=>{const k=.85+.15*Math.sin(t*9+f.seed)*Math.sin(t*3.7+f.seed*2);f.flame.material.color.setRGB(1*k,.75*k,.44*k);f.flame.scale.set(k,.9+.3*k,k);});

@@ -20,22 +20,22 @@ npm run check         # headless Edge smoke test (fps, draw calls, screenshots i
 - `[` / `]`: cycle the realm behind the selected door
 - Enter: step through
 - O: orbit view
-- Q: quality high/low; F: fps and draw-call readout
+- Q: quality high/low; F: fps and draw-call readout; B: bloom on/off
 
 ## Source map (`src/`)
 
 - `boot.js` - preloads the glTF models, then loads `main.js`
 - `models.js` - GLTFLoader, `instance(name)` returns a clone or null
-- `models/*.glb` - Blender-made door frames and props (scripts in `blender/`)
+- `models/*.glb` - Blender-made door frames and props (scripts in `blender/`). Each carries a Cycles-baked ambient-occlusion map (second UV set, glTF occlusion texture -> three `aoMap`), baked by `blender/common.py` `bake_ao()`
 - `main.js` - renderer, camera, input, UI, travel between scenes
 - `util.js` - math/noise helpers and canvas texture helpers
 - `sky.js` - sky dome and followers
-- `rotunda.js` - the rotunda room and its per-frame update
+- `rotunda.js` - the rotunda room (incl. window light shafts) and its per-frame update
 - `portal.js` - portal/gate geometry and shaders
 - `doors.js` - the three doors and their state
 - `style.css` - page and HUD styling
 - `realms/catalog.js` - realm definitions and preview textures
-- `realms/common.js` - helpers shared by realm builders
+- `realms/common.js` - helpers shared by realm builders (drift, jagged, static sun shadows)
 - `realms/index.js` - builds each realm's environment (`getEnv`)
 - `realms/<name>.js` - one builder per realm: snowPeak, auroraLake, iceCavern, darkDimension, desertDusk, emberCanyon, neonRooftop, nebulaDais, mirrorDimension
 
