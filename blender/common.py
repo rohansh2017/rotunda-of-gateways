@@ -227,6 +227,64 @@ def stats(o):
     return len(me.loop_triangles), [min(v[i] for v in z) for i in range(3)], [max(v[i] for v in z) for i in range(3)]
 
 
+# ---------------------------------------------------------------- baked AO
+AO_PX = {"door_ring": 1024, "door_arch": 512, "door_lintel": 512, "prop_bookshelf": 1024}  # default 512
+
+
+def bake_ao(o, name):
+    """Second UV map (UVMap2 -> glTF TEXCOORD_1 -> three `uv2`) + Cycles AO bake, wired to the glTF occlusion slot
+    (-> three `aoMap`). Glass faces are split off during the bake so they do not black out what is behind them."""
+    sc = bpy.context.scene
+    me = o.data
+    if not any(m.name == "RuneBand" for m in me.materials):
+        while me.uv_layers:  # no material samples UV0, so drop it: the lightmap becomes TEXCOORD_0 and three copies uv->uv2
+            me.uv_layers.remove(me.uv_layers[0])
+    elif not me.uv_layers:
+        me.uv_layers.new(name="UVMap")
+    me.uv_layers.new(name="UVMap2"); me.uv_layers.active = me.uv_layers["UVMap2"]
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=radians(89), island_margin=0.004, area_weight=0.6)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    px = AO_PX.get(name, 512)
+    img = bpy.data.images.new(name + "_ao", px, px, alpha=False)
+    img.colorspace_settings.name = "Non-Color"; img.generated_color = (1, 1, 1, 1)
+    for m in me.materials:
+        nt = m.node_tree
+        im = nt.nodes.new("ShaderNodeTexImage"); im.image = img
+        uv = nt.nodes.new("ShaderNodeUVMap"); uv.uv_map = "UVMap2"
+        nt.links.new(uv.outputs[0], im.inputs[0])
+        nt.nodes.active = im
+    # split glass off for the bake
+    glass = None
+    gi = [i for i, m in enumerate(me.materials) if m.name == "Glass"]
+    if gi:
+        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="DESELECT")
+        o.active_material_index = gi[0]; bpy.ops.object.material_slot_select()
+        bpy.ops.mesh.separate(type="SELECTED"); bpy.ops.object.mode_set(mode="OBJECT")
+        glass = [x for x in bpy.context.selected_objects if x != o][0]
+        glass.visible_shadow = False; glass.visible_diffuse = False; glass.visible_glossy = False
+    ext = max(stats(o)[2][i] - stats(o)[1][i] for i in range(3))
+    w = bpy.data.worlds.new("ao"); sc.world = w
+    w.light_settings.distance = ext * 0.25
+    sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = 128; sc.cycles.use_denoising = False
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.bake(type="AO", margin=6, margin_type="EXTEND", use_clear=False)
+    if glass:
+        bpy.ops.object.select_all(action="DESELECT"); glass.select_set(True); o.select_set(True)
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.join()
+    # exporter reads occlusion from a node group named "glTF Material Output"
+    g = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
+    g.interface.new_socket("Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+    for m in me.materials:
+        nt = m.node_tree
+        im = [n for n in nt.nodes if n.type == "TEX_IMAGE"][0]
+        gn = nt.nodes.new("ShaderNodeGroup"); gn.node_tree = g
+        nt.links.new(im.outputs["Color"], gn.inputs["Occlusion"])
+    img.pack()
+    bpy.context.scene.render.image_settings.file_format = "PNG"
+    return img
+
+
 def export(o, name):
     os.makedirs(MODELS, exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT"); o.select_set(True)
@@ -235,7 +293,8 @@ def export(o, name):
         filepath=os.path.join(MODELS, name + ".glb"), export_format="GLB", use_selection=True,
         export_apply=True, export_yup=True, export_cameras=False, export_lights=False,
         export_draco_mesh_compression_enable=False, export_materials="EXPORT",
-        export_normals=True, export_texcoords=True, export_animations=False)
+        export_normals=True, export_texcoords=True, export_animations=False,
+        export_image_format="JPEG", export_jpeg_quality=80)
 
 
 def render(o, name, view=(0.65, -0.75, 0.32), res=800, dist_mul=1.08):
@@ -282,6 +341,7 @@ def render(o, name, view=(0.65, -0.75, 0.32), res=800, dist_mul=1.08):
 
 def finish(name, view=(0.65, -0.75, 0.32), dist_mul=1.08):
     o = build(name)
+    bake_ao(o, name)
     export(o, name)
     tri, lo, hi = stats(o)
     print("STATS", name, "tris", tri, "min", [round(x, 3) for x in lo], "max", [round(x, 3) for x in hi])

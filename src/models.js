@@ -14,6 +14,8 @@ async function loadModels() {
       const gltf = url.startsWith('data:')
         ? await new Promise((res, rej) => loader.parse(Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), c => c.charCodeAt(0)).buffer, '', res, rej))
         : await loader.loadAsync(url);
+      // baked AO arrives as the glTF occlusionTexture (-> aoMap, uv2); three applies it to ambient/hemisphere light only, 1.2 reads best here
+      gltf.scene.traverse(o => { if (o.isMesh && o.material.aoMap) o.material.aoMapIntensity = 1.2; });
       models[name] = gltf.scene;
     }
     catch (err) { console.warn('model "' + name + '" failed to load, using procedural fallback:', err); }

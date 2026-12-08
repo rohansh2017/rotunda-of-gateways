@@ -11,11 +11,11 @@ for (const f of files) {
   if (b.readUInt32LE(0) !== 0x46546c67) throw new Error(f + ": not a GLB");
   const len = b.readUInt32LE(12);
   const j = JSON.parse(b.toString("utf8", 20, 20 + len));
-  let tris = 0, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], verts = 0, uv = false;
+  let tris = 0, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], verts = 0, uv = false, uv1 = false, ao = 0;
   for (const m of j.meshes) for (const p of m.primitives) {
     tris += j.accessors[p.indices].count / 3;
     const pa = j.accessors[p.attributes.POSITION];
-    verts += pa.count; uv ||= "TEXCOORD_0" in p.attributes;
+    verts += pa.count; uv ||= "TEXCOORD_0" in p.attributes; uv1 ||= "TEXCOORD_1" in p.attributes;
     for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], pa.min[i]); hi[i] = Math.max(hi[i], pa.max[i]); }
   }
   total += b.length;
