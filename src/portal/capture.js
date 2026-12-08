@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { rotunda, look as rotundaLook } from '../rotunda.js';
 import { REALMS, setPreviewImage } from '../realms/catalog.js';
 import { POSTER_FS } from './shader.js';
+import { SHARED, syncMode } from './live.js';
 
 /* Captures the REAL destination scenes into small cube maps, one face per ~10 ms so nothing stalls:
    - realm view i: cube rendered at the realm's spawn point, so the window shows what you see on arrival
@@ -67,14 +68,15 @@ function poster(renderer, v, low) {
 
 function step(renderer, v, low) {
   if (v.face === 0) prepare(v, low);
-  const s = v.spec, mode = low ? 'direct' : 'post';
-  if (s.scene.userData.pipelineMode !== mode) { s.scene.userData.pipelineMode = mode; s.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); }
+  const s = v.spec; syncMode(s.scene, low);
   s.followers.forEach(f => f.position.copy(s.pos));
   cubeCam.position.copy(s.pos); cubeCam.updateMatrixWorld(true);
   const prevRT = renderer.getRenderTarget(), prevFace = renderer.getActiveCubeFace(), info = renderer.info.render;
   const keep = [info.calls, info.triangles, info.points, info.lines];
+  const skip = SHARED.uSkip.value; SHARED.uSkip.value = 1; /* portals inside a capture use their cubes (their live view is screen space) */
   renderer.setRenderTarget(v.rt, v.face);
   renderer.render(s.scene, cubeCam.children[v.face]);
+  SHARED.uSkip.value = skip;
   if (++v.face === 6) {
     v.face = 0; v.ready = true; v.stamp = low;
     if (v.kind === 'realm') poster(renderer, v, low);

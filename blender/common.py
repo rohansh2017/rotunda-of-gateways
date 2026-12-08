@@ -21,6 +21,7 @@ MATS = {
     "RuneBand": dict(c="#241a16", r=.65, m=.2),
     "Leather": dict(c="#5a2418", r=.55),
     "Paper": dict(c="#e8dcc0", r=.9),
+    "Pages": dict(c="#e8dcc0", r=.9),
     "Glass": dict(c="#ffffff", r=.05, a=.25),
     "Glow": dict(c="#ffffff", r=.5, e=3.0),
     "Book1": dict(c="#27465c", r=.6),
@@ -273,8 +274,10 @@ def bake_ao(o, name):
         bpy.ops.object.select_all(action="DESELECT"); glass.select_set(True); o.select_set(True)
         bpy.context.view_layer.objects.active = o; bpy.ops.object.join()
     # exporter reads occlusion from a node group named "glTF Material Output"
-    g = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
-    g.interface.new_socket("Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+    g = bpy.data.node_groups.get("glTF Material Output")  # shared when a model bakes several objects
+    if not g:
+        g = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
+        g.interface.new_socket("Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
     for m in me.materials:
         nt = m.node_tree
         im = [n for n in nt.nodes if n.type == "TEX_IMAGE"][0]
@@ -285,9 +288,10 @@ def bake_ao(o, name):
     return img
 
 
-def export(o, name):
+def export(o, name, extra=()):
     os.makedirs(MODELS, exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT"); o.select_set(True)
+    for x in extra: x.select_set(True)
     bpy.context.view_layer.objects.active = o
     bpy.ops.export_scene.gltf(
         filepath=os.path.join(MODELS, name + ".glb"), export_format="GLB", use_selection=True,

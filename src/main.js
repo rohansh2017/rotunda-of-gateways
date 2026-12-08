@@ -2,15 +2,16 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { TAU, clamp, lerp, mulberry, fract, hash2, vnoise, fbm, canvasTex, spriteTex } from './util.js';
 import { rotunda, colliders, look as rotundaLook, sun as rotundaSun, updateRotunda, R as ROT_R, H as ROT_H } from './rotunda.js';
-import { createPipeline } from './render.js';
+import { createPipeline, withLook } from './render.js';
 import { srgb } from './materials.js';
 import { REALMS, previewTex } from './realms/catalog.js';
 import { doors, doorGroups } from './doors.js';
-import { getEnv, bindRenderer } from './realms/index.js';
+import { getEnv, peekEnv, bindRenderer } from './realms/index.js';
+import { renderPortal, xform, SHARED } from './portal/live.js';
 import { createGait, stepGait } from './player/gait.js';
 import { createAvatar } from './player/avatar.js';
-import { createFollow } from './player/follow.js';
 import { createWipe } from './player/wipe.js';
+import { interact } from './rotunda/props.js';
 import { captureProgress, endTurbo } from './portal/capture.js';
 
 const $=s=>document.querySelector(s);
@@ -48,80 +49,26 @@ rotScene.add(rotunda);
 
 /* ---------- state, interface, controls ---------- */
 const V3=THREE.Vector3;
-const state={loc:'rotunda',realm:-1,fromDoor:-1,env:null,mode:'walk',view:'first',selected:-1,busy:false};
+const state={loc:'rotunda',realm:-1,fromDoor:-1,env:null,mode:'walk',view:'first',busy:false};
 const player={pos:new V3(0,1.7,5.5),yaw:0,pitch:0,vel:new V3(),bob:0};
-const orbit={az:0,el:.3,dist:7.5,target:new V3(0,2.6,0),auto:true};
-const ORBIT_MAX={2:18,5:6.5,1:16,6:16,0:24,3:20,4:24,7:20,8:30};
 const keys={};let auto=null,hoverDoor=-1;
-const dock=$('#dock'),cards=$('#cards'),realmsPanel=$('#realms'),whereEl=$('#where'),hint=$('#hint'),fade=$('#fade');
-const btnView=$('#btnView'),btnMode=$('#btnMode'),btnReturn=$('#btnReturn'),btnQ=$('#btnQ'),fpsEl=$('#fps');
+const whereEl=$('#where'),hint=$('#hint'),fade=$('#fade');
+const btnReturn=$('#btnReturn'),btnQ=$('#btnQ'),fpsEl=$('#fps');
 const tmp=new V3();
 
-const doorBtns=doors.map(d=>{
-  const b=document.createElement('button');b.className='door';b.type='button';b.setAttribute('aria-pressed','false');
-  b.innerHTML='<b></b><span></span><i></i>';b.querySelector('b').textContent=d.def.name;
-  b.addEventListener('click',()=>selectDoor(state.selected===d.i?-1:d.i));
-  dock.appendChild(b);return b;
-});
-function refreshDock(){
-  doors.forEach((d,i)=>{
-    const rl=REALMS[d.realmIndex()],b=doorBtns[i];
-    b.querySelector('span').textContent=rl.name;b.style.setProperty('--glow',rl.css);
-    b.setAttribute('aria-pressed',String(state.selected===i));
-  });
-}
-function buildCards(d){
-  cards.innerHTML='';
-  d.realms.forEach((ri,k)=>{
-    const c=document.createElement('button');c.type='button';c.className='card';c.setAttribute('aria-pressed',String(d.choice===k));
-    const cv=document.createElement('canvas');cv.width=256;cv.height=192;
-    cv.getContext('2d').drawImage(previewTex(ri).userData.canvas,0,96,256,192,0,0,256,192);
-    const em=document.createElement('em');em.textContent=REALMS[ri].name;
-    c.append(cv,em);
-    c.addEventListener('click',()=>{if(state.busy)return;d.setChoice(k);refreshDock();buildCards(d);});
-    cards.appendChild(c);
-  });
-}
-function selectDoor(i){
-  state.selected=i;doors.forEach(d=>{d.selected=d.i===i;});
-  if(i<0)realmsPanel.hidden=true;
-  else{$('#realmsTitle').textContent=doors[i].def.name;buildCards(doors[i]);realmsPanel.hidden=false;}
-  refreshDock();dimHint();
-}
-function cycleRealm(dir){
-  const d=doors[state.selected];if(!d||state.loc!=='rotunda'||state.busy)return;
-  d.setChoice((d.choice+dir+d.realms.length)%d.realms.length);refreshDock();buildCards(d);
-}
 let hintT;
 function dimHint(){clearTimeout(hintT);hint.style.opacity='0';}
 function showHint(txt,ms){clearTimeout(hintT);if(txt)hint.textContent=txt;hint.style.opacity='1';hintT=setTimeout(dimHint,ms);}
 hintT=setTimeout(dimHint,14000);
 
-function setMode(m){
-  state.mode=m;if(m==='orbit')auto=null;
-  btnMode.textContent=m==='orbit'?'Walk view':'Orbit view';btnMode.setAttribute('aria-pressed',String(m==='orbit'));
-  if(m==='orbit'){
-    orbit.az=player.yaw;orbit.el=.3;
-    if(state.loc==='rotunda'){orbit.target.set(0,2.6,0);orbit.dist=7.5;}
-    else{orbit.target.set(0,2.5,0);orbit.dist=Math.min(12,ORBIT_MAX[state.realm]||20);}
-  }
-}
-function setView(v){
-  state.view=v;btnView.textContent=v==='third'?'First person':'Third person';btnView.setAttribute('aria-pressed',String(v==='third'));
-}
-btnView.addEventListener('click',()=>setView(state.view==='third'?'first':'third'));
-const maxOrbit=()=>state.loc==='rotunda'?8.3:(ORBIT_MAX[state.realm]||20);
-btnMode.addEventListener('click',()=>{if(!state.busy)setMode(state.mode==='orbit'?'walk':'orbit');});
 $('#btnHelp').addEventListener('click',e=>{const h=$('#help');h.hidden=!h.hidden;e.currentTarget.setAttribute('aria-expanded',String(!h.hidden));});
-$('#btnClose').addEventListener('click',()=>selectDoor(-1));
-$('#btnStep').addEventListener('click',()=>stepThrough());
-btnReturn.addEventListener('click',()=>travel('rotunda'));
+btnReturn.addEventListener('click',()=>{if(state.loc==='env'&&!state.busy&&state.mode==='walk')auto={gate:state.env.gate};});
 
 /* quality (pixel ratio, post-processing, shadows) and fps readout */
 let low=false;try{low=localStorage.getItem('rotunda-q')==='low';}catch(e){}
 function setQuality(l){
   low=l;try{localStorage.setItem('rotunda-q',l?'low':'high');}catch(e){}
-  pipeline.setQuality(l);applyShadows();resize();
+  pipeline.setQuality(l);avatar.setLook('ghost',l);applyShadows();resize();
   btnQ.textContent='Quality: '+(l?'Low':'High');btnQ.setAttribute('aria-pressed',String(l));
 }
 /* the one shadow caster of the active scene follows the quality toggle (r128 recompiles the materials by itself) */
@@ -151,36 +98,23 @@ cv.addEventListener('pointermove',e=>{
   ptr.x=e.clientX;ptr.y=e.clientY;ptr.has=true;
   if(!drag||drag.id!==e.pointerId)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
-  if(state.busy)return;
-  if(state.mode==='walk'){if(!auto){player.yaw-=dx*.0042;player.pitch=clamp(player.pitch-dy*.0042,-1.4,1.4);}}
-  else{orbit.az-=dx*.006;orbit.el=clamp(orbit.el+dy*.005,.04,1.15);orbit.auto=false;}
+  if(state.busy||auto)return;
+  player.yaw-=dx*.0042;player.pitch=clamp(player.pitch-dy*.0042,-1.4,1.4);
 });
 cv.addEventListener('pointerup',e=>{
   if(!drag||drag.id!==e.pointerId)return;
-  const click=drag.moved<6&&performance.now()-drag.t<500;drag=null;cv.classList.remove('drag');
-  if(click){if(!state.busy)selectDoor(pickDoor(e.clientX,e.clientY));}
+  drag=null;cv.classList.remove('drag');
 });
 cv.addEventListener('pointercancel',()=>{drag=null;cv.classList.remove('drag');});
 cv.addEventListener('pointerleave',()=>{ptr.has=false;});
-cv.addEventListener('wheel',e=>{
-  if(state.mode==='orbit'){e.preventDefault();orbit.dist=clamp(orbit.dist*(1+e.deltaY*.001),3,maxOrbit());}
-  else if(state.view==='third'){e.preventDefault();follow.dist=clamp(follow.dist*(1+e.deltaY*.001),follow.min,follow.max);}
-},{passive:false});
-
 addEventListener('keydown',e=>{
   if(veilUp||e.metaKey||e.ctrlKey||e.altKey)return;
   const k=e.key.toLowerCase();
   if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].indexOf(k)>=0){
     keys[k]=true;if(k.indexOf('arrow')===0)e.preventDefault();
     if(k!=='shift'){auto=null;dimHint();}
-  }else if(k==='1'||k==='2'||k==='3'){if(state.loc==='rotunda'&&!state.busy)selectDoor(+k-1);}
-  else if(k==='['||k===']'){cycleRealm(k===']'?1:-1);}
-  else if(k==='enter'){const a=document.activeElement;if(a&&a.tagName==='BUTTON'&&a.id!=='btnStep'&&!a.classList.contains('door')&&!a.classList.contains('card'))return;e.preventDefault();stepThrough();}
-  else if(k==='q')setQuality(!low);
+  }else if(k==='e')interact(player.pos);
   else if(k==='f')toggleFps();
-  else if(k==='v'){setView(state.view==='third'?'first':'third');}
-  else if(k==='o'){if(!state.busy)setMode(state.mode==='orbit'?'walk':'orbit');}
-  else if(k==='escape'){auto=null;selectDoor(-1);}
 });
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
@@ -194,12 +128,10 @@ if(matchMedia('(pointer: coarse)').matches){
 }
 
 /* travelling between the rotunda and the realms */
+/* blend two looks (any may be undefined = default) */
+const lerpLook=(a,b,k)=>{a=withLook(a);b=withLook(b);const m=(x,y)=>lerp(x,y,k);
+  return {exposure:m(a.exposure,b.exposure),vignette:m(a.vignette,b.vignette),tint:a.tint.map((v,i)=>m(v,b.tint[i])),bloom:{strength:m(a.bloom.strength,b.bloom.strength),radius:m(a.bloom.radius,b.bloom.radius),threshold:m(a.bloom.threshold,b.bloom.threshold)}};};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-function stepThrough(){
-  if(state.loc!=='rotunda'||state.selected<0||state.busy)return;
-  if(state.mode==='orbit')setMode('walk');
-  auto={door:state.selected};
-}
 /* Step-through: the camera pushes in with a wider FOV while a circular spark iris closes, the realm is swapped
    behind it, then the iris opens on the other side. About 0.9 s. Reduced motion uses a short plain fade. */
 const wipe=createWipe($('#wipe'));let trans=null,push=0,wipeTime=0,wipeTint='';
@@ -231,23 +163,36 @@ async function travel(kind,arg){
   }
   state.busy=false;
 }
-function enterRealm(di,ri){
+/* seam: walking through a gate. The scene switches and the player is carried through the same transform the live view used,
+   so nothing jumps and nothing fades. The switch happens NEAR in front of the plane, so the camera never sees past it. */
+const NEAR=.2,Y=new V3(0,1,0);
+let hid=null; /* arrival gate, hidden whole (as it was in the live view) until the camera is in front of it */
+const showGate=(g,v)=>g.group.children.forEach(c=>{if(c!==g.light)c.visible=v;});
+const locOf=(g,v)=>g.group.worldToLocal(tmp.copy(v)).multiplyScalar(g.group.scale.x); /* v in gate space, metres */
+function cross(a,b){
+  if(hid)showGate(hid,true);
+  const T=xform(a,b,new THREE.Matrix4()),dy=Math.atan2(T.elements[8],T.elements[0]),y=player.pos.y;
+  player.pos.applyMatrix4(T);player.pos.y=y;player.yaw+=dy;player.vel.applyAxisAngle(Y,dy);
+  lastPos.applyMatrix4(T);lastPos.y=0;velSm.applyAxisAngle(Y,dy);gait.lookYaw+=dy;avatar.carry(T,dy);
+  hid=b;showGate(b,false);return locOf(b,player.pos).z;
+}
+function enterRealm(di,ri,seam){
   const e=getEnv(ri);
   state.loc='env';state.realm=ri;state.fromDoor=di;state.env=e;
-  scene=e.scene;avatar.attach(scene);applyShadows();
-  player.pos.set(e.spawn.x,1.7,e.spawn.z);player.yaw=e.spawn.yaw;player.pitch=0;player.vel.set(0,0,0);e.prevZ=1;
-  selectDoor(-1);dock.hidden=true;btnReturn.hidden=false;whereEl.textContent=REALMS[ri].name;
+  scene=e.scene;avatar.attach(scene,seam);applyShadows();
+  if(seam)e.prevZ=cross(doors[di].gate,e.gate);
+  else{player.pos.set(e.spawn.x,1.7,e.spawn.z);player.yaw=e.spawn.yaw;player.pitch=0;player.vel.set(0,0,0);e.prevZ=1;}
+  btnReturn.hidden=false;whereEl.textContent=REALMS[ri].name;
   showHint('Walk back through the ring to return to the rotunda',7000);
-  setMode('walk');
 }
-function leaveRealm(){
+function leaveRealm(seam){
   const e=state.env,d=doors[state.fromDoor];
-  scene=rotScene;avatar.attach(rotScene);
-  const p=d.gate.group.localToWorld(new V3(0,1.7,2.8));player.pos.copy(p);player.vel.set(0,0,0);
-  player.yaw=Math.atan2(p.x,p.z);player.pitch=0;d.prevZ=1;
+  scene=rotScene;avatar.attach(rotScene,seam);
+  if(seam)d.prevZ=cross(e.gate,d.gate);
+  else{const p=d.gate.group.localToWorld(new V3(0,1.7,2.8));player.pos.copy(p);player.vel.set(0,0,0);
+    player.yaw=Math.atan2(p.x,p.z);player.pitch=0;d.prevZ=1;}
   state.loc='rotunda';state.realm=-1;state.env=null;applyShadows();
-  dock.hidden=false;btnReturn.hidden=true;whereEl.textContent='Sanctum rotunda';
-  selectDoor(d.i);setMode('walk');
+  btnReturn.hidden=true;whereEl.textContent='Sanctum rotunda';
 }
 
 /* movement and collision */
@@ -257,11 +202,11 @@ function pushOut(p,list){for(const c of list){const dx=p.x-c.x,dz=p.z-c.z,d=Math
 function move(dt){
   if(state.busy||state.mode!=='walk')return;
   if(auto){
-    const d=doors[auto.door],target=d.gate.group.localToWorld(new V3(0,1.7,-.6));
+    const target=auto.gate.group.localToWorld(new V3(0,1.7,-.6));
     const px=player.pos.x,pz=player.pos.z;let dx=target.x-px,dz=target.z-pz;
     /* skip the central pedestal: if the straight line passes within 1.4 of the origin, aim at a tangent waypoint first */
     const sl=dx*dx+dz*dz,tt=sl?clamp(-(px*dx+pz*dz)/sl,0,1):0;
-    if(Math.hypot(px+dx*tt,pz+dz*tt)<1.4){
+    if(state.loc==='rotunda'&&Math.hypot(px+dx*tt,pz+dz*tt)<1.4){
       const dp=Math.hypot(px,pz),pa=Math.atan2(pz,px),ta=Math.atan2(target.z,target.x);
       if(!auto.side)auto.side=Math.sin(ta-pa)>=0?1:-1;
       const wa=pa+auto.side*(dp>1.6?Math.acos(1.5/dp):.6),wr=Math.max(1.5,Math.min(dp,1.6));
@@ -301,44 +246,22 @@ function move(dt){
 }
 function checkGates(){
   if(state.busy||state.mode!=='walk')return;
-  if(state.loc==='rotunda'){
-    for(const d of doors){
-      const l=d.gate.group.worldToLocal(tmp.copy(player.pos));
-      const crossed=d.prevZ>0&&l.z<=0&&Math.abs(l.x)<gateHalf(d.gate);d.prevZ=l.z;
-      if(crossed){travel('env',d.i);return;}
-    }
-  }else if(state.env){
-    const e=state.env,l=e.gate.group.worldToLocal(tmp.copy(player.pos));
-    const crossed=e.prevZ>0&&l.z<=0&&Math.abs(l.x)<gateHalf(e.gate);e.prevZ=l.z;
-    if(crossed)travel('rotunda');
+  if(hid){const z=locOf(hid,camera.position).z;if(z>.05||z<-8){showGate(hid,true);hid=null;}}
+  const gates=state.loc==='rotunda'?doors.map(d=>[d,d.gate]):state.env?[[state.env,state.env.gate]]:[];
+  for(const[o,g]of gates){
+    const l=locOf(g,player.pos),crossed=o.prevZ>NEAR&&l.z<=NEAR&&Math.abs(l.x)<gateHalf(g);o.prevZ=l.z;
+    if(crossed){auto=null;if(state.loc==='rotunda')enterRealm(o.i,o.realmIndex(),true);else leaveRealm(true);return;}
   }
 }
 
 /* player motion: velocity is measured from the real position change, so collisions, auto-walk and scripted moves all animate */
 const gait=createGait(),lastPos=new V3(),velSm=new V3();let fovNow=70;
 function setFov(f){if(Math.abs(f-fovNow)>.01){fovNow=f;camera.fov=f;camera.updateProjectionMatrix();}}
-const avatar=createAvatar(),follow=createFollow();avatar.attach(rotScene);
-let avatarLook='';
-/* is a point inside walls, pillars or gate posts? (third-person camera collision) */
-const cp=new V3();
-function blocked(p){
-  if(state.loc==='rotunda'){
-    const r=Math.hypot(p.x,p.z);if(r>ROT_R-.6||r<1.05||p.y>ROT_H-.4)return true;
-    for(const c of colliders)if(Math.hypot(p.x-c.x,p.z-c.z)<c.r-.1)return true;
-    for(const d of doors){const l=d.gate.group.worldToLocal(cp.copy(p)),f=d.def.frame,ax=Math.abs(l.x);
-      if(ax>=gateHalf(d.gate)&&ax<f.half+.2&&l.z<f.front+.25&&l.z>-2)return true;}
-    return false;
-  }
-  const e=state.env;if(!e)return false;
-  cp.copy(p);if(e.clamp)e.clamp(cp);else{const r=Math.hypot(cp.x,cp.z);if(r>e.bounds){cp.x*=e.bounds/r;cp.z*=e.bounds/r;}}
-  if(Math.hypot(cp.x-p.x,cp.z-p.z)>.35)return true;
-  for(const c of e.colliders||[])if(Math.hypot(p.x-c.x,p.z-c.z)<c.r-.1)return true;
-  return false;
-}
-const pivot=new V3(),camPos=new V3(),fwd3=new V3();let followSnap=true;
+const avatar=createAvatar();avatar.attach(rotScene); /* first person: invisible (ghost look), still casts its shadow; setQuality sets the look */
+const fwd3=new V3();
 function updateMotion(dt){
   const dx=player.pos.x-lastPos.x,dz=player.pos.z-lastPos.z;lastPos.copy(player.pos);
-  if(Math.hypot(dx,dz)>1.5){velSm.set(0,0,0);gait.lookYaw=player.yaw;gait.lookPitch=player.pitch;followSnap=true;avatar.reset();} /* teleport: snap */
+  if(Math.hypot(dx,dz)>1.5){velSm.set(0,0,0);gait.lookYaw=player.yaw;gait.lookPitch=player.pitch;avatar.reset();} /* teleport: snap */
   else velSm.lerp(tmp.set(dx/dt,0,dz/dt),1-Math.exp(-dt*25));
   const speed=Math.hypot(velSm.x,velSm.z),side=velSm.x*Math.cos(player.yaw)-velSm.z*Math.sin(player.yaw);
   return stepGait(gait,{speed,side,yaw:player.yaw,pitch:player.pitch,reduce:reduceMotion},dt);
@@ -354,32 +277,18 @@ function tick(){
   if(dbg.hold){if(dbg.steps<=0)return;dbg.steps--;}
   const dt=dbg.fixedDt||Math.max(Math.min(clock.getDelta(),.05),.001),t=dbg.fixedDt?(simT+=dt):clock.elapsedTime;frame++;
   move(dt);checkGates();
-  const gait=updateMotion(dt);let eff=9;
+  const gait=updateMotion(dt);
   avatar.update({x:player.pos.x,z:player.pos.z,yaw:player.yaw,pitch:player.pitch,vx:velSm.x,vz:velSm.z,gait,dt,t});
   transTick(dt);if(dbg.onFrame)dbg.onFrame();
   if(state.mode==='walk'){
     /* bob, sway and roll go on the camera only: player.pos stays the collision and gate-crossing position */
     const cy=Math.cos(gait.lookYaw),sy=Math.sin(gait.lookYaw);
     camera.rotation.order='YXZ';
-    if(state.view==='third'){
-      pivot.set(player.pos.x,1.6,player.pos.z);
-      eff=follow.place(camPos,pivot,gait.lookYaw,gait.lookPitch,blocked,dt,followSnap);followSnap=false;
-      camera.position.copy(camPos);camera.rotation.set(gait.lookPitch,gait.lookYaw,0);
-    }else{
-      camera.position.set(player.pos.x+cy*gait.swayX,player.pos.y+gait.bobY+gait.breath,player.pos.z-sy*gait.swayX);
-      camera.rotation.set(gait.lookPitch,gait.lookYaw,gait.roll);
-    }
+    camera.position.set(player.pos.x+cy*gait.swayX,player.pos.y+gait.bobY+gait.breath,player.pos.z-sy*gait.swayX);
+    camera.rotation.set(gait.lookPitch,gait.lookYaw,gait.roll);
     if(push>0){camera.getWorldDirection(fwd3);camera.position.addScaledVector(fwd3,1.4*push);}
     setFov(70+gait.fov+22*push);
-  }else{
-    setFov(70+22*push);
-    if(orbit.auto&&!drag&&!reduceMotion)orbit.az+=dt*.06;
-    const ce=Math.cos(orbit.el),od=Math.min(orbit.dist,maxOrbit());
-    camera.position.set(orbit.target.x+Math.sin(orbit.az)*ce*od,orbit.target.y+Math.sin(orbit.el)*od,orbit.target.z+Math.cos(orbit.az)*ce*od);
-    camera.lookAt(orbit.target);
   }
-  const look=state.mode==='orbit'||(state.view==='third'&&eff>.9)?'full':'ghost',lk=look+low;
-  if(lk!==avatarLook){avatarLook=lk;avatar.setLook(look,low);}
   if(dbg.cam)dbg.cam(camera);
   if(state.env)state.env.followers.forEach(f=>f.position.copy(camera.position));
   if(state.loc==='rotunda'){
@@ -388,18 +297,42 @@ function tick(){
   }else if(state.env){
     state.env.update(t,dt);state.env.gate.update(t,dt,.4);
   }
-  pipeline.render(scene,camera,state.loc==='rotunda'?rotundaLook:state.env&&state.env.look,dt);
+  renderer.getDrawingBufferSize(SHARED.uRes.value);camera.updateMatrixWorld();
+  /* Grade: near a gate the whole frame is graded with the destination's look (exposure, bloom, vignette, tint), blended in over the
+     last 1.6 m, so at the crossing the live view and the real scene are graded identically and nothing jumps. */
+  const srcLook=state.loc==='rotunda'?rotundaLook:state.env&&state.env.look;
+  let toLook=null,kk=0;
+  const near=(g,look)=>{
+    const l=locOf(g,player.pos),lat=clamp((gateHalf(g)+.4-Math.abs(l.x))/.4,0,1),u=clamp((1.8-l.z)/(1.8-NEAR),0,1)*(l.z>0?1:0),k=u*u*(3-2*u)*lat;
+    if(k>kk){kk=k;toLook=look;}
+  };
+  if(state.loc==='rotunda')doors.forEach(d=>{const e=peekEnv(d.realmIndex());if(e)near(d.gate,e.look);});
+  else if(state.env)near(state.env.gate,rotundaLook);
+  const gradeLook=kk>0?lerpLook(srcLook,toLook,kk):srcLook,exG=withLook(gradeLook).exposure,po={low,dt};
+  if(state.loc==='rotunda')doors.forEach(d=>{
+    const e=peekEnv(d.realmIndex()),g=d.gate;if(!e){g.u.uLive.value=0;return;}
+    po.mult=low?1:withLook(e.look).exposure/exG;po.exposure=withLook(e.look).exposure;
+    po.pre=()=>{if(e.sun)e.sun.castShadow=!low;e.update(t,dt);e.gate.update(t,dt,.4);}; /* same state the realm has once it is the active scene */
+    renderPortal(renderer,camera,g,e.gate,e.scene,e.followers,po);
+  });
+  else if(state.env){
+    const e=state.env,d=doors[state.fromDoor];
+    po.mult=low?1:withLook(rotundaLook).exposure/exG;po.exposure=withLook(rotundaLook).exposure;
+    po.pre=()=>{rotundaSun.castShadow=!low;updateRotunda(t);doors.forEach(x=>x.update(t,dt,false));};
+    renderPortal(renderer,camera,e.gate,d.gate,rotScene,[],po);
+  }
+  pipeline.render(scene,camera,gradeLook,dt);
   if(veilUp){
     const pr=captureProgress();veilRing.style.strokeDashoffset=100-Math.max(8,pr*100);
     if(pr>=1||performance.now()>VEIL_MAX_MS)liftVeil();
   }
   if(!fpsEl.hidden){fpsT+=dt;fpsN++;if(fpsT>=1){fpsEl.textContent=(fpsN/fpsT).toFixed(0)+' fps\n'+renderer.info.render.calls+' draws';fpsT=fpsN=0;}}
 }
-const api={dbg,state,player,gait,avatar,follow,setView,doors,travel,getEnv,REALMS,renderer,pipeline,get scene(){return scene;},camera};
+const api={dbg,state,player,gait,avatar,doors,travel,getEnv,REALMS,renderer,pipeline,get scene(){return scene;},camera};
 /* The veil hides the first captures of every realm; it lifts when they finish, or after a timeout so it can never stick. */
 const VEIL_MAX_MS=15000,veil=document.getElementById('veil'),veilRing=document.getElementById('veilRing');let veilUp=!!veil;
 function liftVeil(){
   veilUp=false;endTurbo();window.__rotunda=api;
   if(veil){veil.classList.add('off');setTimeout(()=>veil.remove(),800);}
 }
-refreshDock();selectDoor(-1);setMode('walk');setQuality(low);tick();
+setQuality(low);tick();

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WALL_R as R, D2R, pol, smooth, TriBuilder, wrap, sweepFlat, fillPoly, fillRect, ringSweep, rbox, tf, frameAt, paint } from './kit.js';
 import { lin } from '../materials.js';
+import { instance } from '../models.js';
 
 /* The shell of the room: wall with real window openings, dado with raised panels, fluted pilasters,
    cornice, windows with reveals, the rose window and the coffered dome. */
@@ -63,9 +64,9 @@ function buildWindow(arch, M, a0) {
   tb = new TriBuilder(); fillPoly(tb, loop, -DEPTH + .01, g1(1)); put(arch, M.sky, tb.geometry(), a0);
   const top = SPRING + WW;
   put(arch, M.bronze, prim(new THREE.BoxGeometry(.05, top - SILL, .05), 0, (top + SILL) / 2, z), a0);
-  [SILL + .8, SILL + 1.55].forEach(y => put(arch, M.bronze, prim(new THREE.BoxGeometry(2 * WW, .05, .05), 0, y, z), a0));
-  put(arch, M.bronze, prim(new THREE.TorusGeometry(WW * .55, .025, 6, 18, Math.PI), 0, SPRING, z), a0);
-  [-60, -30, 30, 60].forEach(d => { const b = new THREE.BoxGeometry(.04, WW, .04); b.translate(0, WW / 2, 0); put(arch, M.bronze, prim(b, 0, SPRING, z, d * D2R), a0); });
+  [SILL + .8, SILL + 1.55, SPRING].forEach(y => put(arch, M.bronze, prim(new THREE.BoxGeometry(2 * WW, .05, .05), 0, y, z), a0));
+  put(arch, M.bronze, prim(new THREE.TorusGeometry(WW * .55, .025, 6, 32, Math.PI), 0, SPRING, z), a0);
+  [-60, -30, 30, 60].forEach(d => { const l = WW * .45 + .02, b = new THREE.BoxGeometry(.04, l, .04); b.translate(0, WW * .55 + l / 2 - .01, 0); put(arch, M.bronze, prim(b, 0, SPRING, z, d * D2R), a0); });
   put(arch, M.stone, prim(new THREE.BoxGeometry(2 * WW + .7, .14, .32), 0, SILL - .07, .13), a0);
 }
 
@@ -153,7 +154,17 @@ const cof = (u, t) => {
   const cu = (u * DOME.cols) % 1, inRow = t > .07 && t < .93, rv = (t - .07) / .86 * DOME.rows, cv = rv % 1;
   return { cu, cv, inRow, s: inRow ? smooth(0, .14, cu) * smooth(0, .14, 1 - cu) * smooth(0, .12, cv) * smooth(0, .12, 1 - cv) : 0 };
 };
+/* the Blender-made dome (blender/make_dome.py: real coffer mouldings, stone/gilt/painted/brass materials, baked AO,
+   oculus rings): its meshes go through the same Batch as the rest of the room. null -> procedural dome below. */
+function addModelDome(arch) {
+  const m = instance('dome'); if (!m) return false;
+  m.updateMatrixWorld(true);
+  m.traverse(o => { if (o.isMesh) arch.add(o.material, o.geometry, o.matrixWorld); });
+  return true;
+}
 function buildDome(arch, M) {
+  const hasModel = addModelDome(arch);
+  if (hasModel) { const disc = new THREE.CircleGeometry(1.02, 40); disc.rotateX(Math.PI / 2); disc.translate(0, domeY(1) + .05, 0); arch.add(M.oculus, disc); return; }
   const nu = 192, nv = 48, pos = [], col = [], idx = [];
   const frame = [0xb59a72, 0xb59a72, 0xb59a72].map(h => h), mixc = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   const hex = h => [lin((h >> 16 & 255) / 255), lin((h >> 8 & 255) / 255), lin((h & 255) / 255)];

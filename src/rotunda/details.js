@@ -4,6 +4,7 @@ const mergeBufferGeometries = g => BufferGeometryUtils.mergeBufferGeometries(g);
 import { srgb, hdr } from '../materials.js';
 import { instance } from '../models.js';
 import { WALL_R as R, D2R, pol, TriBuilder, wrap, rbox, tf, frameAt } from './kit.js';
+import { adoptProp } from './props.js';
 import { H, PILASTERS, WINDOWS, ROSE } from './architecture.js';
 
 /* props, lamps, the Eye, grounding shadows and light shafts */
@@ -88,7 +89,7 @@ export function addProps(batch, castBatch, shadows, colliders) {
   const place = (name, deg, r, collide, cast, sh) => {
     const m = instance(name); if (!m) return false;
     const p = pol(deg, r, 0); m.position.set(p[0], 0, p[2]); if (r) m.lookAt(0, 0, 0); m.updateMatrixWorld(true);
-    m.traverse(o => { if (o.isMesh) (cast ? castBatch : batch).add(o.material, o.geometry, o.matrixWorld); });
+    m.traverse(o => { if (o.isMesh && !adoptProp(o)) (cast ? castBatch : batch).add(o.material, o.geometry, o.matrixWorld); });
     if (collide) colliders.push({ x: p[0], z: p[2], r: collide });
     if (sh) shadows.push([p[0], p[2], sh[0], sh[1], r ? (deg + 90) * D2R : 0, sh[2] || 1]);
     return true;
@@ -100,7 +101,7 @@ export function addProps(batch, castBatch, shadows, colliders) {
   return place('prop_pedestal', 0, 0, 0, true, [1.45, 1.45, 1.1]);
 }
 
-/* light shafts: stacked additive cones from the oculus and slanted prisms from each window. Colour fades to black
+/* oculus light shaft: stacked additive cones (window shafts removed: the room gets a soft ambient fill instead). Colour fades to black
    (additive blending) toward the far end, so the edges and the foot dissolve instead of ending in a line. */
 export function shaftMesh(mat) {
   const parts = [];
@@ -111,17 +112,6 @@ export function shaftMesh(mat) {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g;
   };
   [[1, 1.7, .035], [.85, 1.45, .03], [.65, 1.15, .03]].forEach(([a, b, k]) => parts.push(cone(a, b, k)));
-  WINDOWS.concat([ROSE.a]).forEach(a0 => {
-    const rose = a0 === ROSE.a, hw = rose ? 1.3 : .8, yT = rose ? [3.7, 6.6] : [3.6, 6.2], inward = rose ? 6.5 : 5.2, bw = hw * 1.5;
-    const tb = new TriBuilder();
-    const k = rose ? .03 : .022, tc = rose ? [1, .72, .4] : [.62, .75, 1], T = [-Math.sin(a0 * D2R), Math.cos(a0 * D2R)];
-    const world = (x, y, d) => { const c = pol(a0, R - .3 - d, 0); return [c[0] + T[0] * x, y, c[2] + T[1] * x]; };
-    const A = [world(-hw, yT[0], 0), world(hw, yT[0], 0), world(hw, yT[1], 0), world(-hw, yT[1], 0)];
-    const B = [world(-bw, .05, inward), world(bw, .05, inward), world(bw, .05, inward + .6), world(-bw, .05, inward + .6)];
-    const va = A.map(p => tb.v(p, [0, 1, 0], [0, 0], [tc[0] * k, tc[1] * k, tc[2] * k])), vb = B.map(p => tb.v(p, [0, 1, 0], [0, 0], [0, 0, 0]));
-    for (let i = 0; i < 4; i++) tb.quad(va[i], va[(i + 1) % 4], vb[(i + 1) % 4], vb[i]);
-    const g = tb.geometry().toNonIndexed(); g.deleteAttribute('uv'); parts.push(g);
-  });
   const mesh = new THREE.Mesh(mergeBufferGeometries(parts.map(g => { if (!g.attributes.normal) g.computeVertexNormals(); g.deleteAttribute('normal'); return g; })), mat);
   mesh.renderOrder = 2; return mesh;
 }

@@ -21,8 +21,6 @@
 
 <div class="tools">
   <button class="btn" id="btnQ" aria-pressed="false">Quality: High</button>
-  <button class="btn" id="btnView" aria-pressed="false">Third person</button>
-  <button class="btn" id="btnMode" aria-pressed="false">Orbit view</button>
   <button class="btn" id="btnHelp" aria-expanded="false" aria-controls="help">Controls</button>
 </div>
 
@@ -30,32 +28,14 @@
   <dl>
     <dt>W A S D</dt><dd>Walk (arrows work too)</dd>
     <dt>Shift</dt><dd>Run (hold while walking)</dd>
-    <dt>S</dt><dd>Walk backwards, A D strafe</dd>
-    <dt>V</dt><dd>Third-person follow camera</dd>
     <dt>Drag</dt><dd>Look around</dd>
-    <dt>Wheel</dt><dd>Zoom in orbit view or third person</dd>
-    <dt>Click door</dt><dd>Select it, pick a realm</dd>
-    <dt>1 2 3</dt><dd>Select a door</dd>
-    <dt>[ ]</dt><dd>Cycle the realm of the selected door</dd>
-    <dt>Enter</dt><dd>Step through the selected door</dd>
-    <dt>O</dt><dd>Orbit or walk</dd>
-    <dt>Q</dt><dd>Quality: high or low</dd>
+    <dt>E</dt><dd>Interact: spin the armillary, turn a portal dial</dd>
     <dt>F</dt><dd>Show fps and draw calls</dd>
   </dl>
 </aside>
 
-<section id="realms" hidden aria-label="Realm picker">
-  <h2 id="realmsTitle"></h2>
-  <div id="cards"></div>
-  <div class="row">
-    <button class="btn" id="btnClose">Close</button>
-    <button class="btn primary" id="btnStep">Step through</button>
-  </div>
-</section>
-
-<nav id="dock" aria-label="Doors"></nav>
 <button class="btn" id="btnReturn" hidden>Return to the Rotunda</button>
-<div id="hint">Walk up to a door, or click one to choose where it leads</div>
+<div id="hint">Walk up to a portal and press E at its dial to change where it leads</div>
 <div id="pad" hidden>
   <button data-k="w" aria-label="Forward">&#9650;</button>
   <button data-k="a" aria-label="Left">&#9664;</button>

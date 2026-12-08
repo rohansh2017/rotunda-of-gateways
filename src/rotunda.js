@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { srgb, hdr } from './materials.js';
 import { spriteTex } from './util.js';
 import { Batch, TriBuilder } from './rotunda/kit.js';
+import { propsGroup, updateProps } from './rotunda/props.js';
 import { plaster, walnut, stone, floorTex, skyTex, roseTex, blobTex } from './rotunda/textures.js';
 import { H, PILASTERS, buildArchitecture } from './rotunda/architecture.js';
 import { buildSconces, buildEye, buildChalice, buildFurniture, addProps, shadowMesh, wallShadow, shaftMesh } from './rotunda/details.js';
@@ -32,7 +33,7 @@ const M = {
   flameA: new THREE.MeshBasicMaterial({ color: hdr(0xffc070, 3) }),
   flameB: new THREE.MeshBasicMaterial({ color: hdr(0xffc070, 3) }),
   socket: new THREE.MeshBasicMaterial({ color: srgb(0x0b0806) }),
-  gem: std({ color: srgb(0x1fae6a), emissive: srgb(0x3dff9c), emissiveIntensity: .9, roughness: .15 }),
+  gem: new THREE.MeshBasicMaterial({ color: hdr(0x2fe08a, 1.1) }), /* unlit: no specular/env, so it looks the same from every angle */
   core: new THREE.MeshBasicMaterial({ color: hdr(0xbfffe0, 2.5) }),
   glow: new THREE.MeshBasicMaterial({ map: spriteTex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
   blob: new THREE.MeshBasicMaterial({ map: blobTex, color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -54,7 +55,7 @@ PILASTERS.forEach(a => wallShadow(shadows, a, R - .25, .6, .32, 1));
 SCONCE_DUMMY();
 function SCONCE_DUMMY() { }
 arch.build(rotunda, false); props.build(rotunda, false); cast.build(rotunda, true); flames.build(rotunda, false); glow.build(rotunda, false);
-rotunda.add(shadowMesh(shadows, M.blob), shaftMesh(M.shaft));
+rotunda.add(shadowMesh(shadows, M.blob), shaftMesh(M.shaft), propsGroup);
 
 /* the Eye of Agamotto floats above a brass chalice on the pedestal; small, so the centre door stays readable */
 const chalice = buildChalice(M); chalice.position.y = 1.11; chalice.castShadow = true;
@@ -64,7 +65,7 @@ const eyeLight = new THREE.PointLight(srgb(0xc8ffd8), .8, 9, 1.5); eye.add(eyeLi
 rotunda.add(chalice, eye);
 
 /* lights: cool sky from above, warm key from the lamps, cool oculus, warm window key (the one shadow caster) */
-const hemi = new THREE.HemisphereLight(srgb(0xa9bde6), srgb(0x4a2c1a), .5);
+const hemi = new THREE.HemisphereLight(srgb(0xa9bde6), srgb(0x4a2c1a), .75);
 const keyLight = new THREE.PointLight(srgb(0xffd9a0), .9, 26, 1.2); keyLight.position.set(0, H - .8, 0);
 const oculusLight = new THREE.PointLight(srgb(0xaec8ff), .5, 18, 1.5); oculusLight.position.set(0, 11, 0);
 const spot = new THREE.SpotLight(srgb(0xffe2ad), 1.9, 34, .55, .7, 1);
@@ -75,12 +76,13 @@ rotunda.add(hemi, keyLight, oculusLight, spot, spot.target);
 const look = { exposure: 1, bloom: { strength: .35, radius: .6, threshold: 1.6 }, vignette: .25, tint: [1, 1, 1] };
 const sun = spot;
 function updateRotunda(t) {
+  updateProps(t);
   const k = i => .85 + .15 * Math.sin(t * 9 + i) * Math.sin(t * 3.7 + i * 2);
   M.flameA.color.copy(hdr(0xffc070, 3)).multiplyScalar(k(0)); M.flameB.color.copy(hdr(0xffc070, 3)).multiplyScalar(k(2.3));
   M.glow.opacity = .92 + .08 * Math.sin(t * 2.1);
   eye.position.y = 1.58 + Math.sin(t * 1.2) * .03;
   eye.userData.rings.forEach((r, i) => { r.rotation.z += .004 * (i % 2 ? -1 : 1) * (i + 1); });
-  M.gem.emissiveIntensity = .8 + .2 * Math.sin(t * 2);
+  M.gem.color.copy(hdr(0x2fe08a, 1.1 + .15 * Math.sin(t * 2)));
 }
 rotunda.updateMatrixWorld(true);
 

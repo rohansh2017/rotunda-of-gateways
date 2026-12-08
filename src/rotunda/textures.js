@@ -72,9 +72,8 @@ export const floorTex = canvasTex(3072, 3072, (g, W) => {
   const brassStyle = (w, f) => { g.lineCap = 'round'; g.strokeStyle = '#0c0705'; g.lineWidth = w * k + 4; f(); g.strokeStyle = '#a8792f'; g.lineWidth = w * k; f(); g.strokeStyle = '#e8c97e'; g.lineWidth = Math.max(1, w * k * .3); f(); };
   const ring = (r, w) => brassStyle(w, () => { g.beginPath(); g.arc(c, c, r * k, 0, TAU); g.stroke(); });
   const star = (r, n, step, w) => brassStyle(w, () => { g.beginPath(); for (let i = 0; i <= n; i++) { const a = i * step * TAU / n - Math.PI / 2; const x = c + Math.cos(a) * r * k, y = c + Math.sin(a) * r * k; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); });
-  ring(1.6, .05); ring(1.45, .016); ring(3.45, .035); ring(6.05, .05); ring(6.22, .016); ring(8.4, .06); ring(8.58, .018); ring(9.3, .05); ring(9.52, .016);
-  star(6.05, 8, 3, .03); star(3.45, 6, 2, .026); star(1.45, 8, 3, .02);
-  for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; brassStyle(.02, () => { g.beginPath(); g.arc(c + Math.cos(a) * 7.3 * k, c + Math.sin(a) * 7.3 * k, .15 * k, 0, TAU); g.stroke(); }); }
+  ring(1.6, .05); ring(1.45, .016); ring(3.45, .035); ring(8.4, .06); ring(8.58, .018); ring(9.3, .05); ring(9.52, .016);
+  star(3.45, 6, 2, .026); star(1.45, 8, 3, .02);
   for (let i = 0; i < 96; i++) { const a = i / 96 * TAU; brassStyle(.014, () => { g.beginPath(); g.moveTo(c + Math.cos(a) * 8.78 * k, c + Math.sin(a) * 8.78 * k); g.lineTo(c + Math.cos(a) * 9.1 * k, c + Math.sin(a) * 9.1 * k); g.stroke(); }); }
   for (let i = 0; i < 3; i++) { const a = i / 3 * TAU - Math.PI / 2; brassStyle(.02, () => { g.beginPath(); g.arc(c + Math.cos(a) * .35 * k, c + Math.sin(a) * .35 * k, .5 * k, 0, TAU); g.stroke(); }); }
   /* contact darkening along the wall foot */
@@ -83,11 +82,11 @@ export const floorTex = canvasTex(3072, 3072, (g, W) => {
 });
 
 /* ---- window sky (soft dusk gradient with faint cloud) ---- */
-export const skyTex = canvasTex(128, 256, (g, w, h) => {
+export const skyTex = canvasTex(512, 1024, (g, w, h) => {
   const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#6f93c9'); gr.addColorStop(.55, '#a9c3e4'); gr.addColorStop(1, '#e3d9c6');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
   const r = mulberry(5);
-  for (let i = 0; i < 14; i++) { const x = r() * w, y = h * (.15 + r() * .6), rad = 16 + r() * 30, cg = g.createRadialGradient(x, y, 0, x, y, rad); cg.addColorStop(0, 'rgba(255,255,255,.35)'); cg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = cg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+  for (let i = 0; i < 14; i++) { const x = r() * w, y = h * (.15 + r() * .6), rad = 64 + r() * 120, cg = g.createRadialGradient(x, y, 0, x, y, rad); cg.addColorStop(0, 'rgba(255,255,255,.35)'); cg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = cg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
 });
 
 /* ---- rose window: stained glass in the Sanctum seal pattern (12 spokes, ringed bands, trefoil centre) ---- */

@@ -43,6 +43,8 @@ function setupSun(sun, radius) {
 
 /* Builds a realm the first time it is visited into its own scene (with its own sky followers) and caches it.
    See the hook documentation at the top of common.js for what a builder may return. */
+/* the realm if it is already built (never builds it) */
+export const peekEnv=i=>ENV_CACHE[i];
 export function getEnv(i){
   if(ENV_CACHE[i])return ENV_CACHE[i];
   const n=followers.length,e=BUILDERS[i]();
@@ -55,7 +57,7 @@ export function getEnv(i){
   /* materials shared with the rotunda (brass, glb frames) are flagged keepEnv by main.js and left alone */
   e.group.traverse(o=>{if(o.isMesh)[].concat(o.material).forEach(m=>{if(m.isMeshStandardMaterial&&!m.userData.keepEnv)m.envMapIntensity=k;});});
   const gate=buildGate(0,REALMS[i].accent,previewTex(9),{floorRing:false,sparks:150});
-  gate.group.scale.setScalar(.8);gate.group.position.set(0,0,e.gateZ);gate.group.lookAt(0,0,0);
+  gate.group.position.set(0,0,e.gateZ);gate.group.lookAt(0,0,0);
   e.group.add(gate.group);e.group.updateMatrixWorld(true);
   e.gate=gate;e.prevZ=1;ENV_CACHE[i]=e;return e;
 }

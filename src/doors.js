@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { TAU, clamp, lerp, mulberry, fract, hash2, vnoise, fbm, canvasTex, spriteTex } from './util.js';
-import { rotunda, onWall } from './rotunda.js';
+import { rotunda, onWall, colliders } from './rotunda.js';
 import { REALMS, previewTex } from './realms/catalog.js';
 import { buildGate } from './portal.js';
 import { setDoorAnchor } from './portal/capture.js';
+import { placeDials } from './portal/dial.js';
 
 /* The gates stand DOOR_DIST from the centre, wall radius is R=9.6. The glb frames are up to 2.7 wide and 0.5 deep behind
    the opening, so at 8.5 their back corners are 0.3 clear of the curved wall (check: sqrt((8.5+0.35)^2+2.7^2)=9.25).
@@ -26,7 +27,7 @@ const doors=DOOR_DEFS.map((def,i)=>{
     realmIndex(){return realms[d.choice];},
     setChoice(k){
       if(k===d.choice)return;
-      d.choice=k;gate.setAccent(REALMS[realms[k]].accent);gate.setRealm(realms[k]); /* iris + burst inside the gate */
+      d.choice=k;gate.setAccent(REALMS[realms[k]].accent);gate.setRealm(realms[k]); /* instant; the dial (portal/dial.js) does the animated gradient switch */
     },
     update(t,dt,hovered){
       d.hover=lerp(d.hover,hovered?1:0,1-Math.exp(-dt*8));
@@ -41,5 +42,7 @@ const doors=DOOR_DEFS.map((def,i)=>{
 rotunda.updateMatrixWorld(true);
 const doorGroups=doors.map(d=>d.gate.group);
 
+
+placeDials(doors,rotunda,colliders);
 
 export { DOOR_DIST, DOOR_DEFS, doors, doorGroups };

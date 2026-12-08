@@ -6,13 +6,13 @@ import { GLSL_SRGB_TO_LINEAR, GLSL_OUTPUT } from '../materials.js';
    see (parallax) exactly like looking through a real window.
    - Distortion lives at the rim only: a lens bulge + flowing noise bend the ray near the edge, the centre is calm.
    - The rim is a thin molten line of irregular width (noise), hot gold in the middle fading to the realm's accent.
-   - A realm change is an iris: the new realm opens from the centre with a bright molten ring at its edge. */
+   - A realm change is a dial sweep: the new realm wipes across the opening, driven by dial.js. */
 export const PORTAL_VS = `varying vec2 vUv;varying vec3 vLocal;uniform float uCy;
 void main(){vUv=uv;vLocal=vec3(position.x,position.y+uCy,0.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
 
 export const PORTAL_FS = `precision highp float;
 ${GLSL_SRGB_TO_LINEAR}
-uniform float uTime,uMix,uHover,uSel,uFlash,uLow,uHaveA,uHaveB,uMultA,uMultB,uCy,uRadius;
+uniform float uTime,uMix,uDir,uHover,uSel,uFlash,uLow,uHaveA,uHaveB,uMultA,uMultB,uCy,uRadius,uLive,uSkip,uMultL,uFrame;uniform vec2 uRes;uniform sampler2D uRT;
 uniform vec2 uDims;uniform vec3 uAccent,uCam,uEye;uniform int uShape;
 uniform samplerCube uCubeA,uCubeB;uniform mat3 uRotA,uRotB;uniform sampler2D uTexA,uTexB;
 varying vec2 vUv;varying vec3 vLocal;
@@ -56,14 +56,16 @@ vec3 sampleCube(samplerCube cube,mat3 rot,float mult,vec3 rd,vec3 inward,float c
 }
 void main(){
   vec2 p=vLocal.xy-vec2(0.,uCy);
-  float e0=sdOpen(p);if(e0<0.)discard;float e=max(e0-.2,0.); /* the frame covers the first 20 cm, so the molten line sits just inside it */
+  float e0=sdOpen(p);if(e0<0.)discard;float e=max(e0-uFrame,0.); /* the molten line starts at the edge of the opening (a 20 cm hot band read as a white slab) */
   vec2 h=uDims*.5;float aspect=h.x/h.y;
   vec2 pn=p/h;float ang=atan(pn.y,pn.x);
   vec2 inw=-normalize(pn+1e-4);
   float t=uTime;
+  /* every overlay (lens, glass, rim) fades out as the camera reaches the gate plane, so the live view is the plain destination at the crossing */
+  float nz=mix(1.,smoothstep(.25,1.6,uCam.z),uLive*(1.-uSkip)*(gl_FrontFacing?1.:0.));
   float flow=fbm(vLocal.xy*3.2+vec2(0.,-t*.3));
   /* lens: strong only within ~0.7 m of the rim */
-  float rimK=pow(clamp(1.-e/.75,0.,1.),2.);
+  float rimK=pow(clamp(1.-e/.75,0.,1.),2.)*nz;
   float bulge=rimK*(.55+.35*(flow-.5)*2.+.1*uHover)+uFlash*.15*rimK;
   vec3 F=vec3(vLocal.xy+inw*bulge*.55+vec2(flow-.5,fbm(vLocal.xy*3.2+7.)-.5)*rimK*.5,0.);
   vec3 rd=normalize(F-uCam);
@@ -71,7 +73,11 @@ void main(){
   rd=normalize(rd);
   vec3 inward3=vec3(inw,0.)*.5;float ca=rimK*.05;
 
+  /* live view: the destination rendered through a virtual camera (live.js), looked up in screen space; the cube map stays the
+     fallback (back face, off screen, iris, another portal rendering). The rim lens becomes a screen offset. */
+  float lv=uLive*(1.-uSkip)*(gl_FrontFacing?1.:0.);
   vec3 a=vec3(0.),b=vec3(0.);
+  if(lv<.999){
   if(uMix<.999){
     if(uHaveA>.5)a=sampleCube(uCubeA,uRotA,uMultA,rd,inward3,ca);
     else a=srgbToLinear(texture2D(uTexA,clamp(vUv,.001,.999)).rgb)*.8; /* painted preview until the capture exists */
@@ -80,16 +86,27 @@ void main(){
     if(uHaveB>.5)b=sampleCube(uCubeB,uRotB,uMultB,rd,inward3,ca);
     else b=srgbToLinear(texture2D(uTexB,clamp(vUv,.001,.999)).rgb)*.8;
   }
-  /* iris: the new realm opens from the centre, with an irregular molten edge */
-  float R=uMix*1.5,ri=length(vec2(pn.x*aspect,pn.y)/vec2(aspect,1.)*vec2(1.,1.))+(fbm(vec2(ang*2.5,t*.8))-.5)*.2;
-  float inB=uMix<.001?0.:uMix>.999?1.:smoothstep(R+.025,R-.025,ri); /* at rest the noisy edge must not pull in the empty slot (black star at the centre) */
-  float band=exp(-pow((ri-R)/.04,2.))*sin(3.14159*clamp(uMix,0.,1.));
+  }
+  /* dial sweep: the new realm wipes across the opening around the centre (clockwise or not, uDir) with a wide soft edge and a faint glow on it */
+  float q=fract(atan(pn.x,pn.y)/6.28318+.5);q=uDir>0.?q:1.-q;q+=(fbm(vec2(ang*2.,t*.6))-.5)*.05;
+  float sw=.3,fr=mix(-sw,1.+sw,uMix);
+  float inB=uMix<.001?0.:uMix>.999?1.:(1.-smoothstep(fr-sw,fr,q))*mix(smoothstep(0.,.08,q),1.,smoothstep(.8,1.,uMix)); /* the start line of the sweep fades in so it has no hard seam;  at rest the noisy edge must not pull in the empty slot (black star at the centre) */
+  float band=exp(-pow((q-(fr-sw*.5))/(sw*.35),2.))*sin(3.14159*clamp(uMix,0.,1.))*.12;
   vec3 col=mix(a,b,inB);
+  if(lv>0.){
+    vec2 dl=F.xy-vLocal.xy,jx=dFdx(vLocal.xy),jy=dFdy(vLocal.xy);
+    float det=jx.x*jy.y-jy.x*jx.y,ok=abs(det)>1e-12?1.:0.;det=ok>.5?det:1.;
+    vec2 pxo=vec2(jy.y*dl.x-jy.x*dl.y,-jx.y*dl.x+jx.x*dl.y)/det*ok; /* metres on the opening -> pixels */
+    vec2 ca2=(inw.x*vec2(jy.y,-jx.y)+inw.y*vec2(-jy.x,jx.x))/det*ok*rimK*.04;
+    vec2 uv0=(gl_FragCoord.xy+pxo)/uRes;
+    vec3 L=vec3(texture2D(uRT,clamp(uv0+ca2/uRes,.001,.999)).r,texture2D(uRT,clamp(uv0,.001,.999)).g,texture2D(uRT,clamp(uv0-ca2/uRes,.001,.999)).b)*uMultL;
+    col=mix(col,L,lv); /* true colours: after the crossing this is exactly what the camera sees */
+  }
 
   /* glassy depth: slightly dim and cool just inside the rim so the hot line reads against the view */
-  col*=mix(.55,1.,smoothstep(0.,.45,e));
-  if(uShape>0)col*=mix(.3,1.,smoothstep(0.,2.2,p.y+h.y)); /* arch and lintel: the threshold at the floor is shadowed, the lit floor behind would otherwise glare */
-  col+=uAccent*(.18*smoothstep(.7,0.,e)+.1*uHover*smoothstep(1.2,0.,e));
+  col*=mix(1.,mix(.55,1.,smoothstep(0.,.45,e)),nz);
+  if(uShape>0)col*=mix(1.,mix(.3,1.,smoothstep(0.,2.2,p.y+h.y)),nz); /* arch and lintel: the threshold at the floor is shadowed, the lit floor behind would otherwise glare */
+  col+=uAccent*(.18*smoothstep(.7,0.,e)+.1*uHover*smoothstep(1.2,0.,e))*nz;
 
   /* molten rim: thin, irregular, hot centre fading to gold then the accent */
   float boost=uHover*.6+uSel*.5+uFlash;
@@ -101,8 +118,8 @@ void main(){
   vec3 gold=vec3(1.,.5,.1),hot=vec3(1.,.82,.5);
   vec3 rim=mix(gold,uAccent*2.2,.25)*(line*(1.+boost*.5)+glow*(.6+boost*.4));
   rim+=vec3(1.,.6,.25)*core*(1.1+boost*.4)+hot*arcs*line*2.5;
-  rim+=mix(gold,uAccent*2.5,.3)*band*3.;
-  rim*=.9+.2*sin(t*3.+ang*5.);
+  rim+=mix(gold,uAccent*2.5,.3)*band;
+  rim*=(.9+.2*sin(t*3.+ang*5.))*nz;
   if(uLow>.5)col=clamp(col+aces(rim),0.,1.);else col+=rim;
   gl_FragColor=vec4(col,1.);
 ${GLSL_OUTPUT}

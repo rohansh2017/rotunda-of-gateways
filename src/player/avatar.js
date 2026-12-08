@@ -253,7 +253,14 @@ function createAvatar(){
       f.planted=!f.swinging&&!f.settle;f.contact=f.ball.y<f.heel.y?'ball':'heel';
     });
   }
-  function attach(scene){if(holder.parent&&holder.parent!==scene)holder.parent.remove(holder);if(holder.parent!==scene)scene.add(holder);st.init=false;}
+  /* keep: a seamless gate crossing, the pose carries over (see carry) instead of being rebuilt */
+  function attach(scene,keep){if(holder.parent&&holder.parent!==scene)holder.parent.remove(holder);if(holder.parent!==scene)scene.add(holder);if(!keep)st.init=false;}
+  /* the whole world was moved by matrix T (a yaw by dy plus a shift): move the planted feet and the body yaw with it */
+  function carry(T,dy){
+    st.yaw+=dy;
+    feet.forEach(f=>{f.G.applyMatrix4(T);f.fy+=dy;if(f.lift)f.lift.applyMatrix4(T);if(f.settle){f.settle.from.applyMatrix4(T);f.settle.fy0+=dy;}});
+    cloak.reset();
+  }
   /* look: 'full' | 'ghost' (invisible, still casts its shadow: first person) */
   function setLook(look,low){
     const ghost=look==='ghost';
@@ -261,7 +268,7 @@ function createAvatar(){
     meshes.forEach(m=>{m.castShadow=true;});cloak.mesh.castShadow=true;
     blob.visible=true;blob.material.opacity=low?.55:.3;
   }
-  return {holder,group,bones,meshes,cloak,update,attach,setLook,feet,state:st,reset(){st.init=false;},
+  return {holder,group,bones,meshes,cloak,update,attach,carry,setLook,feet,state:st,reset(){st.init=false;},
     stats(){let t=0;meshes.forEach(m=>t+=m.geometry.index.count/3);return {tris:t+(12*14*2),skinned:meshes.length};}};
 }
 export {createAvatar};

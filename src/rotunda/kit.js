@@ -16,7 +16,8 @@ export class Batch {
   add(mat, geo, matrix) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (matrix) g.applyMatrix4(matrix);
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
+    if (mat.aoMap && !g.attributes.uv2 && g.attributes.uv) g.setAttribute('uv2', g.attributes.uv.clone()); // baked AO map needs uv2
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].concat(mat.aoMap ? ['uv2'] : []).includes(k)) g.deleteAttribute(k);
     const n = g.attributes.position.count;
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));

@@ -3,13 +3,13 @@ import { srgb, setSRGB } from './materials.js';
 import { TAU, lerp, mulberry, canvasTex } from './util.js';
 import { brass } from './rotunda.js';
 import { instance } from './models.js';
-import { REALMS } from './realms/catalog.js';
+import { REALMS, previewTex } from './realms/catalog.js';
 import { PORTAL_VS, PORTAL_FS } from './portal/shader.js';
 import { buildSparks } from './portal/sparks.js';
-import { runeLayers } from './portal/runes.js';
+import { SHARED } from './portal/live.js';
 import { realmView, rotundaView, pump, isCapturing, realmExposure, rotundaExposure } from './portal/capture.js';
 
-/* ---------- gate builder: window surface, frame, rune circles, sparks ---------- */
+/* ---------- gate builder: window surface, frame, sparks ---------- */
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const placeholder=new THREE.WebGLCubeRenderTarget(1).texture; /* bound until a capture exists (uHave=0 then) */
 function archPts(w,h,n){
@@ -109,19 +109,15 @@ function buildGate(shape,accent,tex,opts){
   /* a return ring is built with floorRing:false; it looks into the rotunda through the door of the realm it sits in */
   const isReturn=opts.floorRing===false,ownRealm=REALMS.findIndex(r=>r.accent===accent);
   const mk=()=>({value:placeholder}),rot=()=>({value:new THREE.Matrix3()});
-  const u={uTime:{value:0},uMix:{value:0},uHover:{value:0},uSel:{value:0},uFlash:{value:0},uLow:{value:0},uCy:{value:D.cy},uRadius:{value:isReturn?12:20},
+  const u={uTime:{value:0},uMix:{value:0},uDir:{value:1},uHover:{value:0},uSel:{value:0},uFlash:{value:0},uLow:{value:0},uCy:{value:D.cy},uRadius:{value:isReturn?12:20},
     uHaveA:{value:0},uHaveB:{value:0},uMultA:{value:1},uMultB:{value:1},uDims:{value:new THREE.Vector2(D.w,D.h)},uEye:{value:new THREE.Vector3(0,1.7,isReturn?-.6:-2.5)} /* closer eye = wider view through the ring */,
-    uCam:{value:new THREE.Vector3()},uAccent:{value:srgb(accent)},uShape:{value:shape},uCubeA:mk(),uCubeB:mk(),uRotA:rot(),uRotB:rot(),uTexA:{value:tex},uTexB:{value:tex}};
-  const portal=new THREE.Mesh(new THREE.PlaneGeometry(D.w,D.h),new THREE.ShaderMaterial({uniforms:u,vertexShader:PORTAL_VS,fragmentShader:PORTAL_FS,side:THREE.DoubleSide,toneMapped:false}));
+    uCam:{value:new THREE.Vector3()},uAccent:{value:srgb(accent)},uShape:{value:shape},uCubeA:mk(),uCubeB:mk(),uRotA:rot(),uRotB:rot(),uTexA:{value:tex},uTexB:{value:tex},uFrame:{value:shape===0?.2:.03},uLive:{value:0},uMultL:{value:1},uRT:{value:null},...SHARED};
+  const portal=new THREE.Mesh(new THREE.PlaneGeometry(D.w,D.h),new THREE.ShaderMaterial({uniforms:u,vertexShader:PORTAL_VS,fragmentShader:PORTAL_FS,side:THREE.DoubleSide,toneMapped:false,extensions:{derivatives:true}}));
   portal.position.y=D.cy;g.add(portal);
   const basics=[],emis=[],spinners=[];
   const glowMat=a=>{const m=glowMaterial(accent,a);basics.push(m);return m;};
   buildFrame(shape,D,g,glowMat,emis,spinners,accent,addModelFrame(shape,g,glowMat,emis,accent));
 
-  if(opts.floorRing!==false)runeLayers().forEach((L,k)=>{
-    const rm=new THREE.MeshBasicMaterial({map:L.tex,color:srgb(accent),transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false});basics.push(rm);
-    const fr=new THREE.Mesh(new THREE.CircleGeometry(2.4,64),rm);fr.rotation.x=-Math.PI/2;fr.position.set(0,.03+k*.004,2.5);g.add(fr);spinners.push([fr,L.speed,'z']);
-  });
   const light=new THREE.PointLight(srgb(accent),1,9,1.6);light.position.set(0,2.5,1.4);g.add(light);
 
   let outline;
@@ -132,7 +128,7 @@ function buildGate(shape,accent,tex,opts){
 
   /* two view slots (A = current, B = incoming during the iris); each holds a captured view or null */
   const slots=[null,null],inv=new THREE.Matrix4();
-  let clock=0,flash=0,lowNow=null,trans=null,burstE=0;
+  let clock=0,flash=0,lowNow=null,trans=false,burstE=0;
   const motion=reduceMotion?.25:1;
   function bindSlot(k){
     const v=slots[k],S=k?'B':'A';
@@ -152,23 +148,19 @@ function buildGate(shape,accent,tex,opts){
   const setView=(k,v)=>{slots[k]=v;};
   if(isReturn&&ownRealm>=0)setView(0,rotundaView(REALMS[ownRealm].door,2));
 
-  const gate={group:g,portal,u,dims:D,halfW:D.w/2-.2,light,shape,accent:accentNow,accentTo,
+  const gate={group:g,portal,u,iris:()=>!!trans,dims:D,halfW:D.w/2-.2,light,shape,accent:accentNow,accentTo,
     setAccent(c){setSRGB(accentTo,c);},
-    /* show realm ri in this gate; animated as an iris with a spark burst unless instant or reduced motion */
-    setRealm(ri,instant){
-      if(!slots[0]||instant){setView(0,realmView(ri,1));u.uMix.value=0;trans=null;u.uTexA.value=u.uTexB.value=tex;return;}
-      if(trans){setView(0,slots[1]);}
-      setView(1,realmView(ri,1));
-      if(reduceMotion){setView(0,slots[1]);setView(1,null);u.uMix.value=0;return;}
-      trans={t:0};gate.burst();
-    },
+    /* show realm ri at once (no transition) */
+    setRealm(ri){setView(0,realmView(ri,1));setView(1,null);u.uMix.value=0;trans=false;},
+    /* dial.js drives a switch: begin (incoming realm in slot B, sweep direction), setProgress 0..1 each frame, end hands the view to slot A */
+    beginSwitch(ri,dir){if(trans)gate.endSwitch();setView(1,realmView(ri,1));u.uTexB.value=previewTex(ri);u.uDir.value=dir;trans=true;gate.burst();},
+    setProgress(p){u.uMix.value=p;},
+    endSwitch(){if(!trans)return;setView(0,slots[1]);setView(1,null);u.uTexA.value=u.uTexB.value;u.uMix.value=0;trans=false;},
     burst(){if(!reduceMotion){flash=1;burstE=1;}},
     update(t,dt,boost){
       boost=boost||0;clock+=dt*motion;glowTime.value=clock;
       accentNow.lerp(accentTo,1-Math.exp(-dt*3));
       flash=Math.max(0,flash-dt*1.4);burstE=Math.max(0,burstE-dt*.9);
-      if(trans){trans.t+=dt/.9;const e=Math.min(trans.t,1);u.uMix.value=e*e*(3-2*e);
-        if(trans.t>=1){setView(0,slots[1]);setView(1,null);u.uMix.value=0;trans=null;}}
       u.uTime.value=clock;u.uFlash.value=flash;u.uAccent.value.copy(accentNow);
       sparks.material.uniforms.uTime.value=clock;sparks.material.uniforms.uBurst.value=Math.min(1,burstE+boost*.35);
       basics.forEach(m=>m.color.copy(accentNow));emis.forEach(m=>m.emissive.copy(accentNow));
