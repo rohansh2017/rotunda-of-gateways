@@ -132,7 +132,7 @@ if(matchMedia('(pointer: coarse)').matches){
 /* blend two looks (any may be undefined = default) */
 const lerpLook=(a,b,k)=>{a=withLook(a);b=withLook(b);const m=(x,y)=>lerp(x,y,k);
   return {exposure:m(a.exposure,b.exposure),vignette:m(a.vignette,b.vignette),tint:a.tint.map((v,i)=>m(v,b.tint[i])),bloom:{strength:m(a.bloom.strength,b.bloom.strength),radius:m(a.bloom.radius,b.bloom.radius),threshold:m(a.bloom.threshold,b.bloom.threshold)}};};
-/* instant swap for tools (tools/*.mjs); real play crosses the seam */
+/* instant swap for debugging; real play crosses the seam */
 function travel(kind,arg){
   if(state.busy||(kind==='rotunda'&&state.loc==='rotunda'))return;
   state.busy=true;auto=null;
@@ -253,7 +253,7 @@ function updateMotion(dt){
 
 /* main loop */
 const clock=new THREE.Clock();let frame=0;
-/* test hooks used by tools/*.mjs */
+/* debug hooks */
 const dbg={fixedDt:0,hold:false,steps:0,cam:null,onFrame:null};let simT=0;
 function tick(){
   requestAnimationFrame(tick);

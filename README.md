@@ -11,7 +11,6 @@ npm install
 npm run dev           # dev server
 npm run build         # production build in dist/
 npm run build:single  # one self-contained dist-single/index.html
-npm run check         # headless Chrome smoke test: fps, draw calls, screenshots in shots/
 ```
 
 ## Controls

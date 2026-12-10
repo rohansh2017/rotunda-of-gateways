@@ -5,4 +5,3 @@ foreach ($n in "door_ring","door_arch","door_lintel","prop_bookshelf","prop_reli
   Write-Host "== $n"
   & $blender -b --factory-startup -P "$here\make_$n.py" | Select-String "STATS|Error|Traceback"
 }
-node "$here\validate_glb.mjs"

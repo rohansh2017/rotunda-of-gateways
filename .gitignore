@@ -6,3 +6,11 @@ shots/
 .DS_Store
 video/
 __pycache__/
+
+# local helpers, not part of the app
+tools/
+reference/
+docs/asset-standard.md
+docs/blender/
+src/player/gait.test.mjs
+blender/validate_glb.mjs
