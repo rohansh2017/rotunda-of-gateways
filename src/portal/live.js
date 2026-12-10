@@ -7,9 +7,8 @@ const vcam = new THREE.PerspectiveCamera(), fr = new THREE.Frustum(), pl = new T
 const m1 = new M(), m2 = new M(), p = new V(), cp = new V(), n = new V(), q = new Q(), sz = new THREE.Vector2(), ndc = new V();
 const ROT = new M().makeRotationY(Math.PI), ONE = new V(1, 1, 1);
 vcam.matrixAutoUpdate = false;
-const pose = (g, m) => m.compose(g.getWorldPosition(p), g.getWorldQuaternion(q), ONE); /* position + rotation only: 1:1 metres */
+const pose = (g, m) => m.compose(g.getWorldPosition(p), g.getWorldQuaternion(q), ONE);
 
-/* world transform taking a point seen through gate a to the matching point beside gate b */
 export function xform(a, b, out) { pose(b.group, out).multiply(ROT); return out.multiply(pose(a.group, m2).invert()); }
 
 /* r128 does not recompile materials when the tone mapping mode changes: flag a scene once per mode (same as render.js) */
@@ -20,7 +19,6 @@ export function syncMode(scene, low) {
   scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
 }
 
-/* Lengyel oblique near plane: clip everything on the near side of the destination gate's plane */
 function oblique(cam, g) {
   g.group.getWorldQuaternion(q); n.set(0, 0, 1).applyQuaternion(q); g.group.getWorldPosition(p);
   pl.setFromNormalAndCoplanarPoint(n, p).applyMatrix4(cam.matrixWorldInverse);
@@ -31,7 +29,6 @@ function oblique(cam, g) {
   e[2] = c4.x; e[6] = c4.y; e[10] = c4.z + 1; e[14] = c4.w;
 }
 
-/* screen rectangle [x, y, w, h] (0..1) covering the opening plus room for the rim lens; null if a corner is behind the camera, false if off screen */
 function screenRect(camera, src) {
   const D = src.dims; let x0 = 9, y0 = 9, x1 = -9, y1 = -9;
   for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -62,7 +59,6 @@ export function releaseSlot(g) { const S = g.live; if (S && S.rt[1]) { if (!spar
    from the front; otherwise the live view drops out and the shader uses its cube map.
    o: { low, dt, mult (colour scale between the two scenes' exposures), exposure (of scene, low path), pre() animates scene } */
 export function renderPortal(renderer, camera, src, dst, scene, followers, o) {
-  /* o.slot 1 = the incoming realm of a dial switch: its own target (uRTB); both are rendered live every frame of the switch */
   const slot = o.slot || 0, S = src.live || (src.live = { rt: [null, null], amt: 0 }), u = src.u;
   let rect = false;
   src.group.getWorldQuaternion(q); n.set(0, 0, 1).applyQuaternion(q); src.group.getWorldPosition(p);
@@ -86,7 +82,6 @@ export function renderPortal(renderer, camera, src, dst, scene, followers, o) {
   if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
   if (rect) { rt.scissorTest = true; rt.scissor.set(rect[0] * w | 0, rect[1] * h | 0, Math.ceil(rect[2] * w) + 1, Math.ceil(rect[3] * h) + 1); } else rt.scissorTest = false;
 
-  /* hide the destination gate (we look out of it); its light stays so the lit scene does not change */
   const kids = dst.group.children.filter(c => c !== dst.light && c.visible);
   kids.forEach(c => { c.visible = false; });
   const skip = SHARED.uSkip.value, exp = renderer.toneMappingExposure; SHARED.uSkip.value = 1;

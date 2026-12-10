@@ -2,14 +2,12 @@ import * as THREE from 'three';
 import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const mergeBufferGeometries = g => BufferGeometryUtils.mergeBufferGeometries(g);
 
-/* Geometry helpers: parts are authored flat (x right, y up, z toward the room), bent onto the wall with wrap(), merged per material. */
 export const WALL_R = 9.6;
 export const D2R = Math.PI / 180;
 export const pol = (deg, r, y) => [Math.cos(deg * D2R) * r, y, Math.sin(deg * D2R) * r];
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/* Collects geometry per material and builds one Mesh per material. Every geometry is normalised to
-   position/normal/uv/color so that mergeBufferGeometries accepts them. */
+/* Normalises every geometry to position/normal/uv/color so mergeBufferGeometries accepts them. */
 export class Batch {
   constructor() { this.m = new Map(); }
   add(mat, geo, matrix) {
@@ -34,8 +32,7 @@ export class Batch {
   }
 }
 
-/* Indexed triangle soup. tri() winds each triangle so its geometric normal agrees with the vertex normals,
-   so builders never have to get winding right by hand. */
+/* tri() winds each triangle to agree with the vertex normals, so builders never wind by hand. */
 export class TriBuilder {
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.i = []; }
   v(p, n, uv, c) { this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.uv.push(uv ? uv[0] : 0, uv ? uv[1] : 0); const k = c || [1, 1, 1]; this.c.push(k[0], k[1], k[2]); return this.p.length / 3 - 1; }
@@ -56,7 +53,6 @@ export class TriBuilder {
   }
 }
 
-/* bend a flat geometry (x = arc length, z = toward the room) onto the wall cylinder centred on angle a0 */
 export function wrap(g, a0, r0 = WALL_R) {
   const P = g.attributes.position, N = g.attributes.normal;
   for (let i = 0; i < P.count; i++) {
@@ -68,8 +64,7 @@ export function wrap(g, a0, r0 = WALL_R) {
   return g;
 }
 
-/* Sweep a profile [[o,z],...] around a closed 2D loop (CCW, x right y up). o = offset away from the opening,
-   z = height toward the room. Profile runs from the opening outward. Corners are mitred, arcs are smooth. */
+/* profile [[o,z],...]: o = offset away from the opening, z = height toward the room; loop is CCW. */
 export function sweepFlat(tb, loop, profile, color, uvk) {
   const n = loop.length, k = uvk || .5, seg = [];
   for (let i = 0; i < n; i++) { const a = loop[i], b = loop[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; seg.push([dy / l, -dx / l, l]); }
@@ -92,7 +87,6 @@ export function sweepFlat(tb, loop, profile, color, uvk) {
   }
 }
 
-/* flat polygon facing +z, triangulated; uv spans the bounding box */
 export function fillPoly(tb, pts, z, color) {
   const v2 = pts.map(p => new THREE.Vector2(p[0], p[1]));
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; pts.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
@@ -100,14 +94,13 @@ export function fillPoly(tb, pts, z, color) {
   THREE.ShapeUtils.triangulateShape(v2, []).forEach(t => tb.tri(ids[t[0]], ids[t[1]], ids[t[2]]));
 }
 
-/* a subdivided flat rectangle (so it bends smoothly when wrapped) */
 export function fillRect(tb, x0, x1, y0, y1, z, nx, color) {
   const rows = [];
   for (let j = 0; j <= 1; j++) { const r = []; for (let i = 0; i <= nx; i++) r.push(tb.v([x0 + (x1 - x0) * i / nx, j ? y1 : y0, z], [0, 0, 1], [(x0 + (x1 - x0) * i / nx) * .5, (j ? y1 : y0) * .5], color)); rows.push(r); }
   for (let i = 0; i < nx; i++) tb.quad(rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]);
 }
 
-/* Sweep a profile [[d,y,smooth?],...] around the full wall ring: d = distance inward from the wall, traced bottom to top. */
+/* profile [[d,y,smooth?],...]: d = distance inward from the wall, bottom to top. */
 export function ringSweep(tb, profile, color, seg) {
   const S = seg || 144, nrm = [];
   for (let j = 0; j < profile.length - 1; j++) { const dd = profile[j + 1][0] - profile[j][0], dy = profile[j + 1][1] - profile[j][1], l = Math.hypot(dd, dy) || 1; nrm.push([dy / l, -dd / l]); }
@@ -127,7 +120,6 @@ export function ringSweep(tb, profile, color, seg) {
   }
 }
 
-/* bevelled box centred in x/z with its base at y=0 */
 export function rbox(w, h, d, b) {
   const s = new THREE.Shape(), x = w / 2 - b, z = d / 2 - b;
   s.moveTo(-x, -z); s.lineTo(x, -z); s.lineTo(x, z); s.lineTo(-x, z); s.closePath();

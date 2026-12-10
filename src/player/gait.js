@@ -1,11 +1,10 @@
 /* Pure gait model (no three.js). Stride phase follows distance walked, not time. */
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
-const damp=(cur,target,k,dt)=>target+(cur-target)*Math.exp(-k*dt); /* frame-rate independent ease */
+const damp=(cur,target,k,dt)=>target+(cur-target)*Math.exp(-k*dt);
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const WALK=3.4,RUN=6.4,H=1/120;
 
-/* cycle length (two steps) in metres and the fraction of the cycle a foot spends on the ground, by speed */
 function strideFor(speed){
   const run=sstep(4.0,5.6,speed);
   const walkL=0.95+0.17*Math.min(speed,WALK);
@@ -25,8 +24,8 @@ function stepGait(g,inp,dt){
     g.move=sstep(.15,1.6,g.speed);
     const before=Math.floor(g.phase*2);
     if(g.speed>.15)g.phase+=g.speed*h/s.L;
-    if(Math.floor(g.phase*2)>before){g.stepIdx++;g.dipV-=0.5*g.move*(1+g.run);} /* footfall kick */
-    g.dipV+=(-900*g.dip-44*g.dipV)*h;g.dip+=g.dipV*h; /* damped spring: the dip after each footfall */
+    if(Math.floor(g.phase*2)>before){g.stepIdx++;g.dipV-=0.5*g.move*(1+g.run);}
+    g.dipV+=(-900*g.dip-44*g.dipV)*h;g.dip+=g.dipV*h;
     g.t+=h;
   }
   const u=(g.phase*2)%1,m=reduce?0:g.move,amp=.026+.03*g.run;

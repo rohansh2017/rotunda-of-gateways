@@ -4,7 +4,6 @@ const mergeBufferGeometries = g => BufferGeometryUtils.mergeBufferGeometries(g);
 import { srgb, lin } from '../materials.js';
 import { TAU, clamp, mulberry, vnoise, canvasTex } from '../util.js';
 
-/* Helpers shared by the three cold realms (Snow Peak, Aurora Lake, Ice Cavern). */
 
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -18,8 +17,7 @@ export function ridge(x, y, oct = 5) {
   return v;
 }
 
-/* One merged geometry from many small parts. A part is a geometry plus a colour (sRGB hex) and a transform,
-   so a whole shrine or dock becomes one draw call with vertex colours. */
+/* Merge parts (geometry, sRGB hex colour, transform) into one draw call with vertex colours. */
 export function part(geo, hex, pos, rot, scale) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   const m = new THREE.Matrix4().compose(
@@ -34,8 +32,7 @@ export function part(geo, hex, pos, rot, scale) {
 }
 export const merge = parts => mergeBufferGeometries(parts);
 
-/* Polar heightfield: rings get farther apart with distance (fine detail near, big ranges far).
-   The noise is sampled in world x,z so there is no seam. colorFn(h, normalY, x, z) -> [r,g,b] sRGB 0..1. */
+/* Rings get farther apart with distance. Noise is sampled in world x,z so there is no seam. colorFn(h, normalY, x, z) -> [r,g,b] sRGB 0..1. */
 export function polarTerrain({ rMax, nT, nR, height, colorFn }) {
   const nV = (nR + 1) * nT, pos = new Float32Array(nV * 3), uv = new Float32Array(nV * 2), idx = [];
   for (let k = 0; k <= nR; k++) {
@@ -61,7 +58,6 @@ export function polarTerrain({ rMax, nT, nR, height, colorFn }) {
   return geo;
 }
 
-/* A layered snow pine: scalloped skirts (tiers), dark green below, snow lying on the upper side of each tier. */
 export function pineGeo(seed, tiers = 5) {
   const r = mulberry(seed), parts = [part(new THREE.CylinderGeometry(.1, .2, 1.2, 6), 0x3a2a22, [0, .6, 0])];
   for (let t = 0; t < tiers; t++) {
@@ -83,14 +79,12 @@ export function pineGeo(seed, tiers = 5) {
   return merge(parts);
 }
 
-/* Instanced meshes from [{x,y,z,s,ry}] placements */
 export function instances(geo, mat, list, shadow = true) {
   const m = new THREE.InstancedMesh(geo, mat, list.length), d = new THREE.Object3D();
   list.forEach((p, i) => { d.position.set(p.x, p.y || 0, p.z); d.rotation.set(p.rx || 0, p.ry || 0, 0); d.scale.set(p.s, p.sy || p.s, p.s); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
   m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; return m;
 }
 
-/* Soft contact shadow: a dark radial blob merged into one mesh, so objects sit on the ground */
 const blobTex = canvasTex(64, 64, (g, w, h) => {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -100,13 +94,13 @@ export function blobShadows(list, hex, opacity, y = .03) {
   return new THREE.Mesh(mergeBufferGeometries(parts), new THREE.MeshBasicMaterial({ color: srgb(hex), alphaMap: blobTex, transparent: true, opacity, depthWrite: false }));
 }
 
-/* Real hexagonal crystal: 6-sided prism, then a bevel ring and a pointed tip. Flat facets (non-indexed normals). */
+/* Hexagonal crystal with flat facets (non-indexed normals). */
 export function hexCrystal(radius, len, tip) {
   const pts = [[0, 0], [radius, 0], [radius, len], [radius * .55, len + tip * .45], [0, len + tip]].map(p => new THREE.Vector2(p[0], p[1]));
   const g = new THREE.LatheGeometry(pts, 6).toNonIndexed(); g.rotateY(Math.PI / 6); g.computeVertexNormals(); return g;
 }
 
-/* Twinkling sparkle points: each one flashes on its own phase, HDR so the bloom picks it up */
+/* HDR so the bloom picks the sparkles up */
 export function sparkles(places, size, tint) {
   const n = places.length, pos = new Float32Array(n * 3), ph = new Float32Array(n), r = mulberry(5);
   places.forEach((p, i) => { pos.set(p, i * 3); ph[i] = r() * 100; });
@@ -118,7 +112,6 @@ export function sparkles(places, size, tint) {
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.userData.u = u; return pts;
 }
 
-/* Square hip roof with a concave profile and up-turned corners: a 4-sided lathe, scaled to a rectangle */
 export function hipRoof(R, y0, sx, sz, hex) {
   const pts = [[R, y0 + .5], [R * .93, y0], [R * .7, y0 + .35], [R * .4, y0 + 1.0], [R * .15, y0 + 1.9], [.02, y0 + 2.4]].map(p => new THREE.Vector2(...p));
   const g = new THREE.LatheGeometry(pts, 4).toNonIndexed(); g.rotateY(Math.PI / 4); g.computeVertexNormals();

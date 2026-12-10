@@ -5,8 +5,6 @@ import { followers } from '../sky.js';
 import { drift } from './common.js';
 import { smooth, ridge, part, merge, polarTerrain, pineGeo, instances, blobShadows, sparkles } from './coldKit.js';
 
-/* 0 Snow Peak: a Himalayan pass. Spawn on a stone path that leads to a temple gate; a monumental summit
-   rises behind it. Low golden sun (from the left) against blue shade. */
 const SUN = new THREE.Vector3(-60, 24, -8).normalize();
 const SUMMIT = [30, -330];
 const GATE_Z = -14;
@@ -19,7 +17,6 @@ function height(x, z, r) {
   const d = Math.hypot(x - SUMMIT[0], z - SUMMIT[1]);
   return h + 340 * Math.pow(Math.max(0, 1 - d / 230), 1.6) * (.7 + .6 * ridge(x * .02, z * .02, 4));
 }
-/* rock on steep or windswept ground, snow elsewhere */
 function terrainColor(h, ny, x, z) {
   const rockAmt = smooth(.86, .5, ny) * smooth(4, 20, h + 6 * fbm(x * .05, z * .05, 2)) + smooth(.7, .4, ny) * .5;
   const rock = [.3 + .08 * fbm(x * .02, z * .02, 2), .32, .4], snow = [.9, .94, 1];
@@ -42,7 +39,6 @@ const snowTex = canvasTex(256, 256, (g, w, h) => {
   for (let i = 0; i < 160; i++) { g.fillStyle = r() < .5 ? 'rgba(255,255,255,.35)' : 'rgba(150,170,200,.18)'; g.beginPath(); g.ellipse(r() * w, r() * h, 10 + r() * 30, 1 + r() * 2.5, .25, 0, TAU); g.fill(); }
 }, { repeat: [1, 1] });
 
-/* stone slabs along a gently winding path from the spawn to the temple steps */
 const pathX = z => 2.4 * Math.sin(z * .22) * smooth(-8, -2, z) * smooth(15, 5, z);
 function pathSlabs() {
   const r = mulberry(8), greys = [0x7b8290, 0x6c7482, 0x8a909c, 0xc3cfde], parts = [];
@@ -53,7 +49,6 @@ function pathSlabs() {
   return merge(parts);
 }
 
-/* a lumpy boulder or drift; snow settles on the faces that look up */
 function lump(seed, pos, s, sy, rock) {
   const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const k = .7 + .6 * fbm(p.getX(i) * 1.7 + seed, p.getZ(i) * 1.7 + p.getY(i) * 1.3, 3); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
@@ -63,7 +58,6 @@ function lump(seed, pos, s, sy, rock) {
   return q;
 }
 
-/* Square pyramid roof with a concave profile and up-turned corners (a 4-sided lathe) */
 function roof(R, y0, sx, sz, hex) {
   const pts = [[R, y0 + .5], [R * .93, y0], [R * .7, y0 + .35], [R * .4, y0 + 1.0], [R * .15, y0 + 1.9], [.02, y0 + 2.4]].map(p => new THREE.Vector2(...p));
   const g = new THREE.LatheGeometry(pts, 4).toNonIndexed(); g.rotateY(Math.PI / 4); g.computeVertexNormals();
@@ -71,7 +65,6 @@ function roof(R, y0, sx, sz, hex) {
 }
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n), box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 
-/* the gate: a stone platform, red columns with brass capitals, a lit doorway and two curved roofs */
 function templeParts() {
   const solid = [], glow = [];
   const P = (g, hex, pos, rot, sc) => solid.push(part(g, hex, pos, rot, sc));
@@ -86,12 +79,11 @@ function templeParts() {
   P(box(6.6, 1.6, 4), 0x8e2618, [0, 8.2, 0]);
   solid.push(roof(8.8, 6.5, 1.3, .85, 0x2d4652), roof(5.6, 9.0, 1.2, .9, 0x2d4652));
   P(cyl(.05, .35, 1.6, 8), 0xc9a24a, [0, 12.3, 0]); P(new THREE.SphereGeometry(.28, 10, 8), 0xe0b95a, [0, 13.1, 0]);
-  for (const x of [-4.5, -1.5, 1.5, 4.5]) { /* red paper lanterns under the eave */
+  for (const x of [-4.5, -1.5, 1.5, 4.5]) {
     glow.push(part(new THREE.SphereGeometry(.4, 10, 8), 0xff5a2a, [x, 5.0, 2.9], 0, [1, 1.2, 1])); P(cyl(.01, .01, 1, 3), 0x222222, [x, 5.9, 2.9]);
   }
   return [merge(solid), merge(glow)];
 }
-/* a stone toro lantern with a glowing window */
 function toro(x, z, solid, glow) {
   const P = (g, hex, y) => solid.push(part(g, hex, [x, y, z]));
   P(cyl(.4, .46, .3, 8), 0x7b8290, .15); P(cyl(.15, .18, .9, 8), 0x8a909c, .75); P(cyl(.4, .3, .15, 8), 0x7b8290, 1.25);
@@ -117,7 +109,6 @@ export default function build() {
   const tg = new THREE.Mesh(tGlow, glowMat); tg.position.z = GATE_Z; g.add(tg);
   const gateLight = new THREE.PointLight(srgb(0xffa860), 2.2, 16, 1.5); gateLight.position.set(0, 3.2, GATE_Z + 1); g.add(gateLight);
 
-  /* stone lanterns beside the path, poles, boulders, drifts */
   const stone = [], glow = [];
   for (const [x, z] of [[-3.8, -4], [3.8, -4], [-3.2, 6], [3.4, 6]]) { toro(x, z, stone, glow); colliders.push({ x, z, r: .55 }); }
   const poles = [[-6.5, -4, 6.6], [6.5, -4, 6.6], [-13, -10, 7], [13, -10, 7]];
@@ -126,12 +117,11 @@ export default function build() {
     [-7.5, 12, .9], [-9, 7.5, .7], [8, 13.5, 1.0], [10, 9, .8], [-12, 15.5, .9], [12, 16, .8]].forEach(([x, z, s], i) => { stone.push(lump(i * 7.3, [x, s * .25, z], s, s * .75, true)); colliders.push({ x, z, r: s * .8 }); });
   [[-6, 3, 2.2], [5, 1, 1.8], [-9, -8, 2.6], [10, -5, 2.4], [-3, 13, 1.6], [4, 14, 1.4], [0, -8.5, 1.2],
     [-6.5, 10, 2.0], [7, 11, 2.1], [-10, 17, 2.2], [10.5, 18, 1.9], [-11, 9, 1.8], [11, 7, 1.6]].forEach(([x, z, s], i) => { if (Math.abs(x) < 2 && z > -8) return; stone.push(lump(i * 3.1 + 1, [x, -s * .04, z], s * 1.5, s * .2, false)); });
-  [[.5, .5], [.37, 1.05], [.26, 1.5]].forEach(([cs, cy], i) => stone.push(lump(40 + i, [-5.4, cy * .8, 12.2], cs, cs * .7, true))); /* a cairn */
+  [[.5, .5], [.37, 1.05], [.26, 1.5]].forEach(([cs, cy], i) => stone.push(lump(40 + i, [-5.4, cy * .8, 12.2], cs, cs * .7, true)));
   colliders.push({ x: -5.4, z: 12.2, r: .6 });
   const sm = new THREE.Mesh(merge(stone), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 })); sm.castShadow = sm.receiveShadow = true; g.add(sm);
   g.add(new THREE.Mesh(merge(glow), glowMat));
 
-  /* pines: three layered variants, in clusters well off the path, plus groves on the foothills */
   const trees = [], shade = [];
   const free = (x, z) => !(Math.abs(x) < 8 && z > 5) && Math.abs(x - pathX(z)) > 4.2;
   [[-13, -3, 5, 8], [14, -8, 6, 9], [-15, 9, 4, 5], [18, 5, 3, 4], [-11, -22, 7, 9], [12, -26, 7, 9]].forEach(([cx, cz, cr, n]) => {
@@ -150,7 +140,6 @@ export default function build() {
   [pineGeo(1, 4), pineGeo(2, 5), pineGeo(3, 6)].forEach((geo, v) => g.add(instances(geo, pineMat, trees.filter((_, i) => i % 3 === v))));
   g.add(blobShadows(shade, 0x1a2a50, .35));
 
-  /* prayer flags: strings between poles and the gate, flags rippling in the wind */
   const strings = [[[-6.5, 6.4, -4], [6.5, 6.4, -4], 1.0, 14], [[-13, 7, -10], [-4.5, 6.2, GATE_Z + 2.2], .8, 9], [[13, 7, -10], [4.5, 6.2, GATE_Z + 2.2], .8, 9]];
   const flagList = [], line = [];
   strings.forEach(([A, B, sag, n]) => {
@@ -178,12 +167,10 @@ export default function build() {
   });
   updateFlags(0);
 
-  /* sparkle on the snow, light drift snowfall */
   const sp = []; for (let i = 0; i < 260; i++) { const a = r() * TAU, d = 4 + r() * 20; sp.push([Math.cos(a) * d, .04 + r() * .25, Math.sin(a) * d]); }
   const sparkle = sparkles(sp, .16, 0xdff0ff); g.add(sparkle);
   const snow = drift(600, { sx: 60, h: 24, sz: 60, y0: 0, vy: -1.6, sway: .8, size: .1, color: srgb(0xffffff), opacity: .8 }); g.add(snow.points);
 
-  /* light: low golden sun against blue sky fill (blue shadows) */
   g.add(new THREE.HemisphereLight(srgb(0x8fb4ff), srgb(0x6c86b8), .8));
   const sun = new THREE.DirectionalLight(srgb(0xffc48a), 2.2); sun.position.copy(SUN).multiplyScalar(70); g.add(sun);
 

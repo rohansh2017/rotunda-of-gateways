@@ -34,7 +34,7 @@ export function placeDials(doors, rotunda, colliders) {
       pos: m.position, range: 1.8, hint: 'Press E to turn the dial', ready: () => !anim,
       act() {
         const next = (d.choice + 1) % n;
-        getEnv(d.realms[next]); /* already built, compiled and uploaded behind the loading veil (warm.js); builds only if that timed out */
+        getEnv(d.realms[next]);
         d.choice = next; d.gate.setAccent(REALMS[d.realms[next]].accent); d.gate.beginSwitch(d.realms[next], 1); anim = { t: 0, go: true };
       },
       update(dt) {

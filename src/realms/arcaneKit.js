@@ -3,9 +3,7 @@ import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtil
 import { srgb } from '../materials.js';
 import { canvasTex } from '../util.js';
 
-/* Helpers shared by Neon Rooftop, Nebula Dais and Mirror Dimension. */
 
-/* move/rotate a geometry in place and return it */
 export function at(geo, x, y, z, rx = 0, ry = 0, rz = 0) {
   const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z);
   return geo.applyMatrix4(m);
@@ -13,15 +11,13 @@ export function at(geo, x, y, z, rx = 0, ry = 0, rz = 0) {
 export const boxAt = (w, h, d, x, y, z, ry = 0) => at(new THREE.BoxGeometry(w, h, d), x, y, z, 0, ry, 0);
 export const cylAt = (rt, rb, h, x, y, z, seg = 12) => at(new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z);
 
-/* thin cylinder between two points (pipes, braces, cables, ladder rails) */
 export function rod(a, b, r = .05, seg = 6) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), dir = B.clone().sub(A), geo = new THREE.CylinderGeometry(r, r, dir.length(), seg);
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
   return geo.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(q).setPosition(A.add(B).multiplyScalar(.5)));
 }
 
-/* Merge [{g, c}] into one geometry with a linear vertex colour per part (c = sRGB hex, or [r,g,b] used as-is
-   so an emitter can exceed 1). One draw call for a whole set of props. */
+/* c = sRGB hex, or [r,g,b] used as-is so an emitter can exceed 1. One draw call per set of props. */
 export function mergeParts(parts) {
   const geos = parts.map(({ g, c }) => {
     const col = Array.isArray(c) ? c : srgb(c).toArray(), n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -32,7 +28,6 @@ export function mergeParts(parts) {
   return BufferGeometryUtils.mergeBufferGeometries(geos);
 }
 
-/* Soft dark decal under an object: a cheap contact shadow that works at any quality. */
 const blobTex = canvasTex(64, 64, (g, w) => {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(.6, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');

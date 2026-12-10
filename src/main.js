@@ -21,14 +21,14 @@ const stage=$('#stage');
 let renderer;
 try{ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'}); }
 catch(err){ $('#nogl').hidden=false; throw err; }
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap; /* per-light castShadow is toggled by quality, see applyShadows() */
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
-const pipeline=createPipeline(renderer); /* owns tone mapping, encoding, pixel ratio, bloom (src/render.js) */
+const pipeline=createPipeline(renderer);
 const pmrem=bindRenderer(renderer);
 
 const rotScene=new THREE.Scene();
 rotScene.background=srgb(0x070403);
-let scene=rotScene; /* the active scene */
+let scene=rotScene;
 const camera=new THREE.PerspectiveCamera(70,1,0.1,900);
 function resize(){
   const w=stage.clientWidth||window.innerWidth,h=stage.clientHeight||window.innerHeight;
@@ -47,7 +47,6 @@ rotScene.add(rotunda);
   });});
 }
 
-/* ---------- state, interface, controls ---------- */
 const V3=THREE.Vector3;
 const state={loc:'rotunda',realm:-1,fromDoor:-1,env:null,busy:false};
 const player={pos:new V3(0,1.7,5.5),yaw:0,pitch:0,vel:new V3(),bob:0};
@@ -64,7 +63,6 @@ hintT=setTimeout(dimHint,14000);
 $('#btnHelp').addEventListener('click',e=>{const h=$('#help');h.hidden=!h.hidden;e.currentTarget.setAttribute('aria-expanded',String(!h.hidden));});
 btnReturn.addEventListener('click',()=>{if(state.loc==='env'&&!state.busy)auto={gate:state.env.gate};});
 
-/* quality (pixel ratio, post-processing, shadows) and fps readout */
 let low=false;try{low=localStorage.getItem('rotunda-q')==='low';}catch(e){}
 function setQuality(l){
   low=l;try{localStorage.setItem('rotunda-q',l?'low':'high');}catch(e){}
@@ -77,7 +75,6 @@ btnQ.addEventListener('click',()=>setQuality(!low));
 let fpsT=0,fpsN=0;
 function toggleFps(){fpsEl.hidden=!fpsEl.hidden;fpsT=fpsN=0;}
 
-/* picking */
 const cv=renderer.domElement,ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
 function pickDoor(cx,cy){
   if(state.loc!=='rotunda'||state.busy)return -1;
@@ -128,8 +125,6 @@ if(matchMedia('(pointer: coarse)').matches){
   });
 }
 
-/* travelling between the rotunda and the realms */
-/* blend two looks (any may be undefined = default) */
 const lerpLook=(a,b,k)=>{a=withLook(a);b=withLook(b);const m=(x,y)=>lerp(x,y,k);
   return {exposure:m(a.exposure,b.exposure),vignette:m(a.vignette,b.vignette),tint:a.tint.map((v,i)=>m(v,b.tint[i])),bloom:{strength:m(a.bloom.strength,b.bloom.strength),radius:m(a.bloom.radius,b.bloom.radius),threshold:m(a.bloom.threshold,b.bloom.threshold)}};};
 /* instant swap for debugging; real play crosses the seam */
@@ -140,9 +135,9 @@ function travel(kind,arg){
 }
 /* the scene switches just in front of the gate plane so the camera never sees past it */
 const NEAR=.2,Y=new V3(0,1,0);
-let hid=null; /* arrival gate, hidden until the camera is in front of it */
+let hid=null;
 const showGate=(g,v)=>g.group.children.forEach(c=>{if(c!==g.light)c.visible=v;});
-const locOf=(g,v)=>g.group.worldToLocal(tmp.copy(v)).multiplyScalar(g.group.scale.x); /* v in gate space, metres */
+const locOf=(g,v)=>g.group.worldToLocal(tmp.copy(v)).multiplyScalar(g.group.scale.x);
 function cross(a,b){
   if(hid)showGate(hid,true);
   const T=xform(a,b,new THREE.Matrix4()),dy=Math.atan2(T.elements[8],T.elements[0]),y=player.pos.y;
@@ -174,9 +169,7 @@ function leaveRealm(seam){
   btnReturn.hidden=true;whereEl.textContent='Sanctum rotunda';
 }
 
-/* movement and collision */
-const gateHalf=g=>g.halfW*g.group.scale.x; /* walkable half-opening in world units, from GATE_DIMS */
-/* push the player out of circular colliders [{x,z,r}] */
+const gateHalf=g=>g.halfW*g.group.scale.x;
 function pushOut(p,list){for(const c of list){const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz);if(d<c.r){const k=c.r/(d||1);p.x=c.x+dx*k;p.z=c.z+dz*k;}}}
 function move(dt){
   if(state.busy)return;
@@ -245,15 +238,13 @@ function setFov(f){if(Math.abs(f-fovNow)>.01){fovNow=f;camera.fov=f;camera.updat
 const avatar=createAvatar();avatar.attach(rotScene); /* first person: invisible (ghost look), still casts its shadow; setQuality sets the look */
 function updateMotion(dt){
   const dx=player.pos.x-lastPos.x,dz=player.pos.z-lastPos.z;lastPos.copy(player.pos);
-  if(Math.hypot(dx,dz)>1.5){velSm.set(0,0,0);gait.lookYaw=player.yaw;gait.lookPitch=player.pitch;avatar.reset();} /* teleport: snap */
+  if(Math.hypot(dx,dz)>1.5){velSm.set(0,0,0);gait.lookYaw=player.yaw;gait.lookPitch=player.pitch;avatar.reset();}
   else velSm.lerp(tmp.set(dx/dt,0,dz/dt),1-Math.exp(-dt*25));
   const speed=Math.hypot(velSm.x,velSm.z),side=velSm.x*Math.cos(player.yaw)-velSm.z*Math.sin(player.yaw);
   return stepGait(gait,{speed,side,yaw:player.yaw,pitch:player.pitch,reduce:reduceMotion},dt);
 }
 
-/* main loop */
 const clock=new THREE.Clock();let frame=0;
-/* debug hooks */
 const dbg={fixedDt:0,hold:false,steps:0,cam:null,onFrame:null};let simT=0;
 function tick(){
   requestAnimationFrame(tick);
@@ -294,7 +285,7 @@ function tick(){
     g.u.uLiveB.value=0;if(!sw)releaseSlot(g);if(!eF||!eT){g.u.uLive.value=0;return;}
     /* at rest one live view; during a dial switch BOTH realms render live every frame and the shader crossfades them */
     const view=(e,slot)=>{po.slot=slot;po.mult=low?1:withLook(e.look).exposure/exG;po.exposure=withLook(e.look).exposure;
-      po.pre=()=>{if(e.sun)e.sun.castShadow=!low;e.update(t,dt);e.gate.update(t,dt,.4);}; /* same state the realm has once it is the active scene */
+      po.pre=()=>{if(e.sun)e.sun.castShadow=!low;e.update(t,dt);e.gate.update(t,dt,.4);};
       renderPortal(renderer,camera,g,e.gate,e.scene,e.followers,po);};
     view(eF,0);if(sw)view(eT,1);
   });
@@ -341,4 +332,4 @@ function liftVeil(){
   if(veil){veil.classList.add('off');setTimeout(()=>veil.remove(),800);}
 }
 bindGame({player,state});setQuality(low);tick();
-if(new URLSearchParams(location.search).has('fast'))liftVeil(); /* tests: skip the loading veil and rehearsal */
+if(new URLSearchParams(location.search).has('fast'))liftVeil();

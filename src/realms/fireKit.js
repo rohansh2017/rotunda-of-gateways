@@ -1,11 +1,9 @@
-/* Helpers shared by the three fire realms (Dark Dimension, Desert Dusk, Ember Canyon). */
 import * as THREE from 'three';
 import { GLSL_SRGB_TO_LINEAR, GLSL_OUTPUT } from '../materials.js';
 import { TAU, mulberry, fbm, canvasTex } from '../util.js';
 import { followers } from '../sky.js';
 
-/* 3D value noise + fbm for fragment shaders (skies, lava, vortex). Every shader that includes it must
-   declare `uniform float uTime`. */
+/* 3D value noise + fbm. Every shader that includes it must declare `uniform float uTime`. */
 export const GLSL_NOISE = `
 float h31(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -28,7 +26,7 @@ export function shaderSky(body) {
   return { mesh: m, uniforms };
 }
 
-/* Canvas texture of branching glowing cracks on black, used as an emissive map (colour = 'r,g,b'). */
+/* Branching glowing cracks on black for an emissive map; colour = 'r,g,b'. */
 export function crackTexture(rgb, seed, size = 512) {
   return canvasTex(size, size, (g, w, h) => {
     const r = mulberry(seed); g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.lineCap = 'round';
@@ -44,7 +42,6 @@ export function crackTexture(rgb, seed, size = 512) {
   });
 }
 
-/* A rock: sphere pushed in and out by 2D noise (smooth normals), optionally squashed. */
 export function rockBlob(radius, amp, freq, seed, squash = 1) {
   const geo = new THREE.SphereGeometry(radius, 28, 20), p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {

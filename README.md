@@ -42,5 +42,3 @@ npm run build:single  # one self-contained dist-single/index.html
 - `realms/index.js` - builds each realm's environment (`getEnv`)
 - `realms/coldKit.js`, `fireKit.js`, `arcaneKit.js` - shared builders for the cold, fire and arcane realms
 - `realms/<name>.js` - one builder per realm: snowPeak, auroraLake, iceCavern, darkDimension, desertDusk, emberCanyon, neonRooftop, nebulaDais, mirrorDimension
-
-`reference/original-artifact.html` is the original single-file version.

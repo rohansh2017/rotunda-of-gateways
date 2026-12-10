@@ -21,8 +21,6 @@ async function loadModels() {
   }));
 }
 
-/* top-level await: every importer (rotunda.js, portal.js...) only runs once the models are in memory */
 await loadModels();
 
-/* fresh clone of a loaded model (materials shared with the original), or null if it is not available */
 export const instance = name => (models[name] ? models[name].clone(true) : null);

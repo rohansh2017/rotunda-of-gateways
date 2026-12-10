@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { srgb } from './materials.js';
 import { TAU, mulberry, canvasTex, spriteTex } from './util.js';
 
-const followers=[]; /* meshes that stay centred on the camera (sky domes) */
+const followers=[];
 function skyDome(stops){
   const tex=canvasTex(8,256,(g,w,h)=>{
     const gr=g.createLinearGradient(0,0,0,h);
@@ -15,7 +15,7 @@ function skyDome(stops){
 function starField(n,radius,size,tint){
   const p=new Float32Array(n*3),r=mulberry(11);
   for(let i=0;i<n;i++){
-    const u=r()*TAU,v=Math.acos(1-r()*1.6); /* upper hemisphere bias */
+    const u=r()*TAU,v=Math.acos(1-r()*1.6);
     p[i*3]=Math.sin(v)*Math.cos(u)*radius;p[i*3+1]=Math.cos(v)*radius;p[i*3+2]=Math.sin(v)*Math.sin(u)*radius;
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));

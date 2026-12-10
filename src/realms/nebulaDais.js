@@ -6,9 +6,7 @@ import { followers } from '../sky.js';
 import { drift } from './common.js';
 import { at, boxAt, cylAt, mergeParts, GLSL_NOISE3, SKY_VS } from './arcaneKit.js';
 
-/* 7 Nebula Dais: an astral observatory. Focal point: a great armillary on a marble dais; behind it a lit gas giant with
-   shadowed rings; broken colonnade, floating stair, asteroids and a seamless nebula sky. */
-const LIGHT = new THREE.Vector3(.8, .35, .15).normalize(); /* direction towards the sun */
+const LIGHT = new THREE.Vector3(.8, .35, .15).normalize();
 const PLANET = { c: new THREE.Vector3(-110, 48, -210), r: 55 };
 const RING_N = new THREE.Vector3(.1, .75, .65).normalize();
 
@@ -38,8 +36,7 @@ const RING_FS = [GLSL_SRGB_TO_LINEAR, RING_GLSL,
   'gl_FragColor=vec4(srgbToLinear(c*(.12+.95*sh)*side),d*.88);' + GLSL_OUTPUT + '}'].join('\n');
 
 const SKY_FS = [GLSL_SRGB_TO_LINEAR, 'varying vec3 vD;uniform float uTime;', GLSL_NOISE3,
-  /* three star layers: a star sits at a random point of each 3D cell; the sphere of directions slices the cell at a random
-     depth, which gives round dots of varied size without any seam */
+  /* a star sits at a random point of each 3D cell; slicing the cell at a random depth gives round dots of varied size with no seam */
   'vec3 stars(vec3 d,float N,float sz,float thr){vec3 p=d*N,id=floor(p),f=fract(p);float rnd=h31(id);if(rnd<thr)return vec3(0.);',
   'vec3 o=vec3(h31(id+1.1),h31(id+2.2),h31(id+3.3));float s=smoothstep(sz,0.,length(f-o))*(rnd-thr)/(1.-thr);',
   'return s*mix(vec3(.7,.8,1.),vec3(1.,.82,.65),h31(id+5.))*2.;}',
@@ -49,21 +46,19 @@ const SKY_FS = [GLSL_SRGB_TO_LINEAR, 'varying vec3 vD;uniform float uTime;', GLS
   'vec3 hue=mix(vec3(.05,.3,.55),vec3(.42,.14,.62),smoothstep(.35,.65,tone));',
   'float band=exp(-pow(dot(d,normalize(vec3(.25,.85,.3)))*2.4,2.));',
   'c+=hue*smoothstep(.4,.82,n1)*(.45+.9*band);c+=vec3(.95,.55,.25)*smoothstep(.66,.9,n1)*band*.5;',
-  'c*=1.-.75*smoothstep(.5,.78,fbm3(d*3.6+9.))*smoothstep(.3,.7,n1);', /* dark dust lanes */
+  'c*=1.-.75*smoothstep(.5,.78,fbm3(d*3.6+9.))*smoothstep(.3,.7,n1);',
   'c+=stars(d,38.,.06,.84)+stars(d,85.,.11,.86)*.8+stars(d,170.,.16,.9)*.7;',
   'gl_FragColor=vec4(srgbToLinear(c),1.);' + GLSL_OUTPUT + '}'].join('\n');
 
-/* Marble: soft clouds plus a few veins, drawn once and shared by the dais, the columns and the steps. */
 const marbleTex = canvasTex(256, 256, (g, w, h) => {
   const im = g.createImageData(w, h), r = mulberry(8);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const n = fbm(x / 40, y / 40, 4), v = Math.abs(Math.sin((x / w + n * 1.1) * 14)); /* tile-agnostic veins */
+    const n = fbm(x / 40, y / 40, 4), v = Math.abs(Math.sin((x / w + n * 1.1) * 14));
     const k = .84 + .12 * n - .22 * Math.pow(1 - v, 14), i = (y * w + x) * 4;
     im.data[i] = 222 * k; im.data[i + 1] = 218 * k; im.data[i + 2] = 232 * k; im.data[i + 3] = 255;
   } void r; g.putImageData(im, 0, 0);
 });
 
-/* Floor of the dais: marble with inlaid gold rings, a zodiac tick ring and a twelve-point star of constellation lines. */
 function daisFloorTexture() {
   return canvasTex(2048, 2048, (g, w) => {
     const c = w / 2, s = w / 24; /* the disc is 24 m wide */
@@ -72,13 +67,12 @@ function daisFloorTexture() {
     ring(11.7, 14, '#3a3050'); ring(11.7, 5, '#c8a45a'); ring(9.4, 4, '#c8a45a'); ring(9.1, 2, '#3a3050'); ring(6.2, 6, '#3a3050'); ring(6.2, 2.5, '#c8a45a'); ring(3.1, 3, '#c8a45a');
     g.strokeStyle = '#c8a45a'; for (let i = 0; i < 72; i++) { const a = i / 72 * TAU, l = i % 6 ? .25 : .6; g.lineWidth = i % 6 ? 2 : 4; g.beginPath(); g.moveTo(Math.cos(a) * 9.4 * s, Math.sin(a) * 9.4 * s); g.lineTo(Math.cos(a) * (9.4 + l) * s, Math.sin(a) * (9.4 + l) * s); g.stroke(); }
     g.lineWidth = 2.5; g.strokeStyle = 'rgba(80,66,120,.9)'; g.beginPath();
-    for (let i = 0; i <= 12; i++) { const a = i * 5 / 12 * TAU, x = Math.cos(a) * 6.2 * s, y = Math.sin(a) * 6.2 * s; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); /* {12/5} star */
+    for (let i = 0; i <= 12; i++) { const a = i * 5 / 12 * TAU, x = Math.cos(a) * 6.2 * s, y = Math.sin(a) * 6.2 * s; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
     g.fillStyle = '#c8a45a'; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.beginPath(); g.arc(Math.cos(a) * 6.2 * s, Math.sin(a) * 6.2 * s, 9, 0, TAU); g.fill(); }
     g.fillStyle = '#3a3050'; g.beginPath(); g.arc(0, 0, 2.6 * s, 0, TAU); g.fill(); ring(2.4, 3, '#c8a45a');
   });
 }
 
-/* Band texture for the armillary rings: bronze with gold graduation marks. */
 const bandTex = canvasTex(1536, 96, (g, w, h) => {
   g.fillStyle = '#4a3a2a'; g.fillRect(0, 0, w, h); g.fillStyle = '#e0b860';
   for (let i = 0; i < 360; i++) g.fillRect(i * w / 360, i % 10 ? h * .62 : h * .38, i % 10 ? 2 : 4, i % 10 ? h * .3 : h * .55);
@@ -86,11 +80,10 @@ const bandTex = canvasTex(1536, 96, (g, w, h) => {
   g.fillRect(0, 2, w, 5); g.fillRect(0, h - 7, w, 5);
 });
 
-/* A fluted column. Broken ones end in a ragged fracture. */
 function column(h, broken, rng) {
   const shaft = new THREE.CylinderGeometry(.38, .46, h, 40, 6), p = shaft.attributes.position;
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i), th = Math.atan2(z, x), k = 1 + .04 * Math.cos(th * 16); /* 16 flutes */
+    const x = p.getX(i), z = p.getZ(i), th = Math.atan2(z, x), k = 1 + .04 * Math.cos(th * 16);
     p.setXYZ(i, x * k, p.getY(i) + (broken && p.getY(i) > h / 2 - .01 ? -(.2 + vnoise(x * 4 + rng() * 9, z * 4) * .7) * (.4 + .6 * Math.abs(x) / .45) : 0), z * k);
   }
   shaft.computeVertexNormals(); at(shaft, 0, .5 + h / 2, 0);
@@ -99,13 +92,12 @@ function column(h, broken, rng) {
   return BufferGeometryUtils.mergeBufferGeometries(parts);
 }
 
-/* A rock with a believable shape: noisy displaced icosphere, smooth normals, squashed. */
 function rock(seed, rng) {
   const geo = new THREE.IcosahedronGeometry(1, 3); geo.deleteAttribute('uv'); geo.deleteAttribute('normal');
   const p = geo.attributes.position, sx = .8 + rng() * .5, sy = .55 + rng() * .4, sz = .7 + rng() * .5;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), big = fbm(x * 1.2 + seed, y * 1.2 + z * 1.4, 3), small = vnoise(x * 5 + seed, z * 5 + y * 4);
-    const k = .62 + .75 * big + .12 * small - .1 * Math.max(0, .35 - Math.hypot(x - .5, z - .3) * .8); /* a crater-like dent */
+    const k = .62 + .75 * big + .12 * small - .1 * Math.max(0, .35 - Math.hypot(x - .5, z - .3) * .8);
     p.setXYZ(i, x * k * sx, y * k * sy, z * k * sz);
   }
   const m = BufferGeometryUtils.mergeVertices(geo); m.computeVertexNormals(); return m;
@@ -116,13 +108,11 @@ export default function build() {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(520, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uTime: T }, vertexShader: SKY_VS, fragmentShader: SKY_FS }));
   sky.renderOrder = -10; sky.frustumCulled = false; followers.push(sky); g.add(sky);
 
-  /* gas giant, its rings, and a faint far moon */
   const pl = new THREE.Mesh(new THREE.SphereGeometry(PLANET.r, 96, 64), new THREE.ShaderMaterial({ uniforms: sunUniforms(T), vertexShader: WORLD_VS, fragmentShader: PLANET_FS })); pl.position.copy(PLANET.c); g.add(pl);
   const ringGeo = new THREE.RingGeometry(PLANET.r * 1.35, PLANET.r * 2.15, 160, 1);
   const rings = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({ uniforms: sunUniforms(T), vertexShader: WORLD_VS, fragmentShader: RING_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   rings.position.copy(PLANET.c); rings.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), RING_N); g.add(rings);
 
-  /* dais: stepped moulding, then a tapering rock underside (lathe + noise), marble above */
   const prof = [[0, 0], [11.9, 0], [12, -.12], [12, -.55], [12.5, -.62], [12.5, -1.15], [11.6, -1.3], [11.4, -2], [9.5, -3.4], [6.5, -6], [3.5, -9], [1.2, -12.5], [0, -13]].map(a => new THREE.Vector2(a[0], a[1]));
   const body = new THREE.LatheGeometry(prof, 96), bp = body.attributes.position, col = new Float32Array(bp.count * 3);
   for (let i = 0; i < bp.count; i++) {
@@ -149,7 +139,6 @@ export default function build() {
     pieces.push(boxAt(Math.hypot(Math.cos(a1) - Math.cos(a0), Math.sin(a1) - Math.sin(a0)) * 9 + .3, .5, .8, mx, 5.95, mz, -(a0 + a1) / 2 + Math.PI / 2)); } });
   const cols = new THREE.Mesh(BufferGeometryUtils.mergeBufferGeometries(pieces), plain); cols.castShadow = cols.receiveShadow = true; g.add(cols);
 
-  /* the great armillary: plinth, pillar, glowing orb and five tilting graduated rings, each slowly turning */
   const gold = new THREE.MeshStandardMaterial({ color: srgb(0xc8a45a), roughness: .3, metalness: .9 });
   const plinth = new THREE.Mesh(mergeParts([{ g: cylAt(1.9, 2.1, .35, 0, .175, 0, 8), c: 0xd8d2e4 }, { g: cylAt(1.5, 1.75, .35, 0, .52, 0, 8), c: 0xd8d2e4 }, { g: cylAt(1.1, 1.3, .3, 0, .85, 0, 8), c: 0xc8a45a }, { g: cylAt(.2, .3, 1.7, 0, 1.8, 0, 12), c: 0xc8a45a }]),
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .25 })); plinth.castShadow = plinth.receiveShadow = true; g.add(plinth);
@@ -166,11 +155,9 @@ export default function build() {
   const orb = new THREE.Mesh(new THREE.SphereGeometry(.5, 32, 24), new THREE.MeshBasicMaterial({ color: hdr(0xffd890, 2.4) })); arm.add(orb);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: spriteTex, color: hdr(0xffc070, .9), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(4); arm.add(halo);
 
-  /* stair of floating stones climbing from the front edge towards the planet */
   const stepGeo = BufferGeometryUtils.mergeBufferGeometries([boxAt(2.2, .3, 1.3, 0, 0, 0), boxAt(2.3, .08, 1.4, 0, .17, 0)]), steps = [];
   for (let i = 0; i < 11; i++) { const m = new THREE.Mesh(stepGeo, plain); m.position.set(-i * 1.9 * .8 - 1, .1 + i * .85, -13.5 - i * 2.3); m.rotation.y = -.3 - i * .02; m.castShadow = m.receiveShadow = true; g.add(m); steps.push([m, m.position.y, r() * TAU]); }
 
-  /* asteroids: four distinct rock shapes scattered in loose clusters around and above the dais */
   const shapes = [0, 1, 2, 3].map(i => rock(i * 7.3, r)), rocks = [];
   for (let i = 0; i < 30; i++) {
     const cl = i % 3, a = cl * 2.1 + r() * 1.4 + .5, d = 22 + r() * 60, s = (cl === 0 ? 1.6 : .7) + r() * 3.2, geo = shapes[i % 4].clone();

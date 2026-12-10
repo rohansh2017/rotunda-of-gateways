@@ -1,4 +1,3 @@
-/* Skinned, lofted body on a 17 bone rig, animated procedurally. Two-bone IK legs, gait phase from gait.js. Eyes at 1.7 m, model faces +z. */
 import * as THREE from 'three';
 import { srgb } from '../materials.js';
 import { Parts, loft, blob, chain, sm } from './loft.js';
@@ -23,7 +22,6 @@ function buildBones(){
   return {root,b};
 }
 
-/* ---------- geometry (rest pose, world axes: y up, +z forward, +x the character's left) ---------- */
 function buildParts(){
   const skin=new Parts(),cloth=new Parts(),leather=new Parts(),dark=new Parts(),collar=new Parts();
   const SKIN=C(0xe0b08e),NAVY=C(0x2f5f9a),TROUSER=C(0x4a4a55),BOOT=C(0x4a2c1c),SOLE=C(0x120c09),BELT=C(0x4a2f1d),GOLD=C(0xc9a24b),
@@ -33,12 +31,10 @@ function buildParts(){
     const top=sm(1.38,1.47,y)*.55;return top>0?[[IX.chest,top],...w.map(e=>[e[0],e[1]*(1-top)])]:w;};
   const leg=s=>(x,y,z)=>{const k=s>0?'L':'R';return chain(-y,[IX['thigh'+k],IX['shin'+k],IX['foot'+k]],[-.5,-ANK],[.07,.045]);};
   const Xrot=new THREE.Matrix4().makeRotationX(PI/2);
-  /* tunic with soft folds, gold neck trim */
   const folds=(th,y)=>1+.011*Math.sin(th*5+y*13)*sm(1.15,.85,y)+.006*Math.sin(th*9-y*20);
   loft(cloth,[{y:.80,rx:.19,rz:.128},{y:.9,rx:.176,rz:.12},{y:1.0,rx:.158,rz:.105},{y:1.1,rx:.165,rz:.108},{y:1.22,rx:.186,rz:.116},
     {y:1.32,rx:.2,rz:.12},{y:1.40,rx:.205,rz:.112},{y:1.445,rx:.14,rz:.08},{y:1.485,rx:.062,rz:.058}],{n:20,color:NAVY,skin:torsoSkin,bump:folds});
   loft(leather,[{y:1.462,rx:.066,rz:.066},{y:1.485,rx:.066,rz:.066}],{n:14,sub:1,color:GOLD,skin:torsoSkin});
-  /* belt, sash, knot and tails */
   loft(leather,[{y:.9,rx:.172,rz:.114},{y:.915,rx:.18,rz:.121},{y:.945,rx:.18,rz:.121},{y:.96,rx:.172,rz:.114}],{n:20,sub:1,color:BELT,skin:torsoSkin});
   blob(leather,[0,.93,.122],[.03,.024,.012],{color:GOLD,skin:torsoSkin});
   loft(cloth,[{y:.955,rx:.168,rz:.112},{y:.98,rx:.176,rz:.118},{y:1.02,rx:.177,rz:.12},{y:1.05,rx:.166,rz:.11}],{n:20,color:SASH,skin:torsoSkin,bump:(th,y)=>1+.012*Math.sin(th*7)+.01*Math.sin(y*90)});
@@ -49,12 +45,10 @@ function buildParts(){
   }
   for(const s of [1,-1]){
     const k=s>0?'L':'R',cx=.215*s;
-    /* sleeve + cuff */
     loft(cloth,[{y:1.47,rx:.0,rz:0,cx},{y:1.462,rx:.04,rz:.04,cx},{y:1.425,rx:.066,rz:.064,cx},{y:1.3,rx:.058,rz:.056,cx},{y:1.12,rx:.047,rz:.046,cx},{y:1.0,rx:.046,rz:.044,cx},{y:.89,rx:.042,rz:.04,cx}],
       {n:14,color:NAVY,skin:arm(s),bump:(th,y)=>1+.013*Math.sin(th*4+y*26)*sm(1.28,1.1,y)});
     loft(leather,[{y:.955,rx:.05,rz:.049,cx},{y:.94,rx:.052,rz:.051,cx},{y:.88,rx:.049,rz:.047,cx},{y:.865,rx:.044,rz:.042,cx}],{n:14,sub:1,color:BELT,skin:arm(s)});
     loft(leather,[{y:.958,rx:.05,rz:.049,cx},{y:.964,rx:.05,rz:.049,cx}],{n:14,sub:1,color:GOLD,skin:arm(s)});
-    /* hand: palm, four fingers, thumb */
     blob(skin,[cx,.815,.003],[.036,.04,.017],{color:SKIN,skin:arm(s)});
     [[-.026,.07],[-.009,.082],[.009,.077],[.026,.06]].forEach(([fx,len])=>{
       const x=cx+fx*s,y0=.79;
@@ -62,7 +56,6 @@ function buildParts(){
     });
     const M=new THREE.Matrix4().makeTranslation(cx-.034*s,.835,.012).multiply(new THREE.Matrix4().makeRotationZ(-s*.4)).multiply(new THREE.Matrix4().makeRotationX(-.55));
     loft(skin,[{y:0,rx:.012,rz:.012},{y:-.03,rx:.0115,rz:.011,cx:0,cz:.004},{y:-.06,rx:.0095,rz:.009,cz:.01},{y:-.078,rx:0,rz:0,cz:.016}],{n:8,sub:2,m:M,color:SKIN,skin:arm(s)});
-    /* trousers, boot shaft, boot foot */
     const hx=HIP_X*s;
     loft(cloth,[{y:.96,rx:.098,rz:.104,cx:hx},{y:.85,rx:.098,rz:.102,cx:hx},{y:.7,rx:.083,rz:.085,cx:hx},{y:.55,rx:.066,rz:.07,cx:hx},{y:.5,rx:.062,rz:.066,cx:hx},{y:.4,rx:.06,rz:.063,cx:hx}],
       {n:14,color:TROUSER,skin:leg(s),bump:(th,y)=>1+.012*Math.sin(th*3+y*20)*sm(.45,.55,y)});
@@ -72,7 +65,6 @@ function buildParts(){
     loft(leather,[{y:-.09,rx:0,rz:0,cx:0,cz:-.04},{y:-.075,rx:.03,rz:.032,cz:-.043},{y:-.04,rx:.044,rz:.042,cz:-.045},{y:.06,rx:.05,rz:.043,cz:-.046},{y:.14,rx:.047,rz:.04,cz:-.04},{y:.2,rx:.036,rz:.03,cz:-.03},{y:.225,rx:0,rz:0,cz:-.022}],
       {n:14,m:new THREE.Matrix4().makeTranslation(hx,0,0).multiply(Xrot),color:(x,y)=>y<.016?SOLE:BOOT,skin:()=>[[s>0?IX.footL:IX.footR,1]]});
   }
-  /* neck, head, face */
   loft(skin,[{y:1.43,rx:.054,rz:.054},{y:1.5,rx:.048,rz:.05},{y:1.57,rx:.046,rz:.05,cz:.008},{y:1.6,rx:.046,rz:.05,cz:.008}],{n:12,color:SKIN,skin:torsoSkin});
   const head=[{y:1.55,rx:.0,rz:0,cz:.045},{y:1.556,rx:.026,rz:.03,cz:.045},{y:1.572,rx:.05,rz:.062,cz:.034},{y:1.6,rx:.068,rz:.084,cz:.016},{y:1.64,rx:.078,rz:.094,cz:.007},
     {y:1.69,rx:.082,rz:.1,cz:0},{y:1.74,rx:.078,rz:.098,cz:-.004},{y:1.785,rx:.058,rz:.08,cz:-.01},{y:1.812,rx:.028,rz:.045,cz:-.012},{y:1.82,rx:0,rz:0,cz:-.012}];
@@ -84,13 +76,11 @@ function buildParts(){
     blob(dark,[.035*s,1.716,.092],[.021,.0045,.007],{color:HAIR,skin:torsoSkin});
   }
   blob(dark,[0,1.607,.089],[.02,.004,.005],{color:LIP,skin:torsoSkin});
-  /* hair slicked back, grey at the temples, short goatee */
   const hairRings=[{y:1.6,rx:.07,rz:.09,cz:-.015,gap:2.3},{y:1.64,rx:.086,rz:.104,cz:.0,gap:1.75},{y:1.69,rx:.09,rz:.108,cz:-.002,gap:1.5},{y:1.725,rx:.088,rz:.107,cz:-.004,gap:.95},
     {y:1.765,rx:.07,rz:.092,cz:-.01,gap:.45},{y:1.805,rx:.04,rz:.058,cz:-.014,gap:.1},{y:1.827,rx:0,rz:0,cz:-.014}];
   loft(dark,hairRings,{n:18,color:(x,y)=>Math.abs(x)>.05&&y<1.74?GREY:HAIR,skin:torsoSkin,bump:th=>1+.012*Math.sin(th*11)});
   blob(dark,[0,1.558,.062],[.02,.022,.013],{color:HAIR,skin:torsoSkin});
   blob(dark,[0,1.598,.09],[.026,.006,.007],{color:HAIR,skin:torsoSkin});
-  /* tall cloak collar, open at the front */
   loft(collar,[{y:1.42,rx:.12,rz:.108,cz:-.02,gap:1.15},{y:1.5,rx:.135,rz:.118,cz:-.03,gap:1.0},{y:1.58,rx:.15,rz:.125,cz:-.04,gap:1.05},{y:1.63,rx:.158,rz:.128,cz:-.05,gap:1.15}],
     {n:16,color:C(0xa8141c),skin:(x,y)=>chain(y,[IX.chest,IX.neck,IX.head],[1.47,1.7],[.05,.03]),bump:(th,y)=>1+.02*Math.sin(th*7)*sm(1.45,1.6,y)});
   return {skin,cloth,leather,dark,collar};
@@ -101,7 +91,7 @@ function makeMaterials(){
   const lining=srgb(0x6b0f16).toArray().map(v=>v.toFixed(4)).join(',');
   const cloakMat=skinning=>{
     const m=std({roughness:.7,metalness:0,side:THREE.DoubleSide,skinning});
-    m.onBeforeCompile=sh=>{ /* the inside of the cloak is a darker lining */
+    m.onBeforeCompile=sh=>{
       sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n if(!gl_FrontFacing) diffuseColor.rgb=vec3('+lining+');');
     };
     return m;
@@ -116,7 +106,6 @@ function blobTexture(){
   return new THREE.CanvasTexture(c);
 }
 
-/* ---------- the avatar ---------- */
 function createAvatar(){
   const {root,b:bones}=buildBones(),group=new THREE.Group();group.add(root);
   group.updateMatrixWorld(true);
@@ -141,7 +130,6 @@ function createAvatar(){
   const basis=(yaw)=>{fwd.set(-Math.sin(yaw),0,-Math.cos(yaw));left.set(-Math.cos(yaw),0,Math.sin(yaw));};
   const homeOf=(i,out,yaw)=>{basis(yaw);return out.copy(P).addScaledVector(left,i?-.105:.105);};
 
-  /* ankle target for a foot, including heel-raise around the ball of the foot */
   function ankleOf(f,out){
     const ff=tmp2.set(-Math.sin(f.fy),0,-Math.cos(f.fy)),th=Math.max(f.th,0),w=f.swinging?1-sm(0,.35,f.u||0):1;
     const t=th*w;out.copy(f.G);
@@ -164,7 +152,6 @@ function createAvatar(){
     ft.quaternion.copy(qb).invert().multiply(qc);
   }
 
-  /* ctx: {x,z,yaw,pitch,vx,vz,gait,dt,t} */
   function update(c){
     const dt=Math.max(c.dt,1e-4),g=c.gait,speed=Math.hypot(c.vx,c.vz),moving=speed>.4&&g.speed>.3;
     P.set(c.x,0,c.z);
@@ -175,7 +162,6 @@ function createAvatar(){
     else{if(Math.abs(dy)>.8)st.turning=true;if(Math.abs(dy)<.12)st.turning=false;if(st.turning)st.yaw+=dy*(1-Math.exp(-dt/.2));}
     const yaw=st.yaw;basis(yaw);
     dirW.set(speed>.01?c.vx/speed:fwd.x,0,speed>.01?c.vz/speed:fwd.z);
-    /* start / stop transitions */
     if(moving&&!st.wasMoving){
       const f0=tmp.copy(feet[0].G).sub(P).dot(dirW),f1=tmp.copy(feet[1].G).sub(P).dot(dirW);
       g.phase=f0>=f1?.06:.56;feet.forEach(f=>{f.settle=null;f.swinging=false;});
@@ -207,7 +193,6 @@ function createAvatar(){
         }
       }
     });
-    /* pelvis height from the planted feet: legs stay slightly bent, the hip drops when the feet are far apart */
     const reach=(L1+L2)*(.975+.02*run);let Y=1e9;
     feet.forEach((f,i)=>{
       if(f.swinging||f.settle){return;}
@@ -219,7 +204,6 @@ function createAvatar(){
     else if(moving)Y+=.05*run*Math.sin(PI*stepU);
     st.Y=damp(st.Y,Math.min(Y,.915),50,dt);
     const side=clamp(((feet[0].planted?1:0)),0,1);
-    /* body pose */
     const fL=tmp.copy(feet[0].G).sub(P).dot(fwd),fR=tmp2.copy(feet[1].G).sub(P).dot(fwd);
     const ndiff=clamp((fR-fL)/Math.max(beta*g.L,.6),-1.2,1.2),mv=g.move;
     const lat=(feet[0].swinging||feet[0].settle?0:1)*-.0+((feet[0].swinging?0:1)-(feet[1].swinging?0:1))*.5*.03;
@@ -231,7 +215,6 @@ function createAvatar(){
     const br=Math.sin(c.t*1.5)*(1-mv*.6),pit=c.pitch,body=wrap(c.yaw-yaw);
     bones.chest.scale.set(1+.012*br,1+.01*br,1+.016*br);
     bones.neck.rotation.set(-pit*.25-lean*.4,clamp(body,-1.2,1.2)*.35,-roll*.3);bones.head.rotation.set(-pit*.4+lean*.3,clamp(body,-1.2,1.2)*.45,0);
-    /* arms: opposite to the legs, elbows bend with speed */
     for(const [s,k] of [[1,'L'],[-1,'R']]){
       const sw=(s>0?1:-1)*ndiff*(.2+.35*mv)*(1+.9*run)*.5*1.0,abd=.09+.1*run*mv+(s>0?1:1)*.0;
       const swing=(s>0?ndiff:-ndiff)*(.18+.4*mv)*(1+.8*run),bend=.14+.3*mv+run*1.0+Math.max(0,swing)*.3*(1-run);
@@ -241,16 +224,14 @@ function createAvatar(){
     holder.position.set(0,0,0);group.position.set(c.x,0,c.z);group.rotation.y=yaw+PI;group.updateMatrixWorld(true);
     feet.forEach((f,i)=>{solveLeg(i,f,ankleOf(f,Aa.clone()));});
     group.updateMatrixWorld(true);skeleton.update();
-    /* cloak */
     vel.set(c.vx,0,c.vz);cloak.update(c.dt,vel,left);
     blob.position.set(c.x,.02,c.z);
-    /* foot contact points, for the slide test */
     feet.forEach((f,i)=>{
       const ft=bones[i?'footR':'footL'];f.ball.set(0,-ANK,BALL).applyMatrix4(ft.matrixWorld);f.heel.set(0,-ANK,-HEEL).applyMatrix4(ft.matrixWorld);
       f.planted=!f.swinging&&!f.settle;f.contact=f.ball.y<f.heel.y?'ball':'heel';
     });
   }
-  /* keep: a seamless gate crossing, the pose carries over (see carry) instead of being rebuilt */
+/* on a gate crossing the pose carries over (see carry) instead of being rebuilt */
   function attach(scene,keep){if(holder.parent&&holder.parent!==scene)holder.parent.remove(holder);if(holder.parent!==scene)scene.add(holder);if(!keep)st.init=false;}
   /* the whole world was moved by matrix T (a yaw by dy plus a shift): move the planted feet and the body yaw with it */
   function carry(T,dy){

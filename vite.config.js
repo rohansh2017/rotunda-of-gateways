@@ -1,8 +1,6 @@
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
-// `npm run build` makes a normal multi-file site in dist/.
-// `npm run build:single` inlines everything into dist-single/index.html (used for the hosted demo).
 export default defineConfig(({ mode }) => ({
   base: './',
   plugins: mode === 'single' ? [viteSingleFile()] : [],

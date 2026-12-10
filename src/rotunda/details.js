@@ -6,11 +6,9 @@ import { WALL_R as R, D2R, pol, TriBuilder, wrap, rbox, frameAt } from './kit.js
 import { adoptProp } from './props.js';
 import { H, ROSE } from './architecture.js';
 
-/* props, lamps, the Eye, grounding shadows and light shafts */
-const SCONCES = [45, 105, 165, 230, 290, 350]; /* each stands on a pilaster */
+const SCONCES = [45, 105, 165, 230, 290, 350];
 const lathe = (pts, seg) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg || 14);
 
-/* contact shadows: soft dark blobs on the floor under everything (one merged mesh, one draw call) */
 export function shadowMesh(list, mat) {
   const tb = new TriBuilder();
   list.forEach(([x, z, rx, rz, rot, k]) => {
@@ -32,8 +30,7 @@ export function buildSconces(arch, M, fl, glowBatch) {
     arch.add(M.brass, new THREE.TubeGeometry(curve, 12, .022, 6), F);
     add(M.brass, lathe([[0, 0], [.03, .01], [.045, .04], [.09, .12], [.1, .15], [.085, .15], [.06, .1], [0, .06]]), 0, 3.2, .58);
     add(M.candle, new THREE.CylinderGeometry(.028, .028, .16, 8), 0, 3.34, .58);
-    centers.push(new THREE.Vector3(0, 3.4, .58).applyMatrix4(F)); /* flame base, drawn by flameMesh */
-    /* warm wash on the pilaster and the wall around it (additive decal, wrapped on the wall) */
+    centers.push(new THREE.Vector3(0, 3.4, .58).applyMatrix4(F));
     [[2.9, 3.8, .03, 1], [1.3, 1.9, .3, .6]].forEach(([w, h, z, k]) => {
       const q = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, 1, 0, 1]].map(([sx, sy, u, v]) => glowTb.v([sx * w / 2, 3.5 + sy * h / 2, z], [0, 0, 1], [u, v], [1 * k * .6, .6 * k * .6, .3 * k * .6]));
       glowTb.quad(...q);
@@ -43,7 +40,6 @@ export function buildSconces(arch, M, fl, glowBatch) {
   return centers;
 }
 
-/* all candle flames in one draw call: camera-facing quads, teardrop shape, hot core to orange rim, noise sway/licking per flame phase */
 export const flameUniforms = { uTime: { value: 0 } };
 export function flameMesh(centers) {
   const pos = [], cor = [], ph = [], idx = [];
@@ -64,7 +60,7 @@ export function flameMesh(centers) {
         float v = vUv.y, t = uTime + vP;
         float sway = (sin(t * 7. + v * 5.) * .5 + sin(t * 13.1 + v * 9.) * .3) * v * v * .55; /* tip licks harder than the base */
         float x = vUv.x - sway;
-        float w = pow(sin(3.14159 * pow(v, .65)), 1.1) * (1. - v * .35) * (.85 + .15 * sin(t * 17.)); /* teardrop half-width */
+        float w = pow(sin(3.14159 * pow(v, .65)), 1.1) * (1. - v * .35) * (.85 + .15 * sin(t * 17.));
         float d = abs(x) / max(w, .001);
         float a = smoothstep(1., .2, d) * smoothstep(1., .85, v);
         float core = smoothstep(.45, 0., d) * smoothstep(.4, .05, v);
@@ -76,7 +72,6 @@ export function flameMesh(centers) {
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 3; return mesh;
 }
 
-/* The Eye of Agamotto: almond brass housing, lids, green gem, engraved rings. Faces +z (the spawn). */
 export function buildEye(M) {
   const eye = new THREE.Group(), rings = [];
   const outer = new THREE.Shape(); outer.moveTo(-.42, 0); outer.quadraticCurveTo(0, .5, .42, 0); outer.quadraticCurveTo(0, -.5, -.42, 0);
@@ -99,7 +94,6 @@ export function buildChalice(M) {
   return new THREE.Mesh(lathe([[0, 0], [.27, 0], [.3, .03], [.14, .08], [.07, .13], [.06, .22], [.15, .27], [.2, .3], [.17, .3], [.1, .27], [0, .27]], 28), M.brass);
 }
 
-/* console under the rose window, a plinth with urn, props from the glTF models, shadows and colliders */
 const urnPts = [[0, 0], [.09, 0], [.11, .03], [.07, .09], [.14, .22], [.15, .34], [.09, .42], [.1, .46], [.12, .5], [.1, .5], [.07, .46]];
 export function buildFurniture(arch, M, shadows, colliders) {
   let F = frameAt(ROSE.a, R - .01, 0);
@@ -110,14 +104,13 @@ export function buildFurniture(arch, M, shadows, colliders) {
   add(M.brass, lathe([[0, 0], [.1, 0], [.12, .02], [.05, .06], [.04, .12], [.0, .12]], 12), 0, 1.0, .3);
   const orb = new THREE.SphereGeometry(.13, 16, 12); add(M.gem, orb, 0, 1.25, .3);
   const p = pol(ROSE.a, R - .35, 0); shadows.push([p[0], p[2], 1.6, .7, 0, 1], [p[0], p[2], 1.1, .45, 0, .8]);
-  /* plinth + urn under the window opposite the relic case */
   const q = pol(30, 8.95, 0); F = frameAt(30, 8.95, 0);
   add(M.stone, rbox(.7, 1.0, .7, .03), 0, 0, 0); add(M.brass, rbox(.82, .07, .82, .02), 0, 1.0, 0);
   add(M.brass, lathe(urnPts, 16).scale(1.5, 1.5, 1.5), 0, 1.07, 0);
   shadows.push([q[0], q[2], .95, .95, 0, 1]); colliders.push({ x: q[0], z: q[2], r: .55 });
 }
 
-/* glTF props: merged by material (the four shelves would otherwise cost 28 draw calls) */
+/* merged by material: the four shelves would otherwise cost 28 draw calls */
 export function addProps(batch, castBatch, shadows, colliders) {
   const place = (name, deg, r, collide, cast, sh) => {
     const m = instance(name); if (!m) return false;
@@ -136,8 +129,7 @@ export function addProps(batch, castBatch, shadows, colliders) {
   return place('prop_pedestal', 0, 0, 0, true, [1.45, 1.45, 1.1]);
 }
 
-/* oculus light shaft: stacked additive cones Colour fades to black
-   (additive blending) toward the far end, so the edges and the foot dissolve instead of ending in a line. */
+/* oculus light shaft: additive cones fading to black so the edges and foot dissolve. */
 export function shaftMesh(mat) {
   const parts = [];
   const cone = (rt, rb, k) => {

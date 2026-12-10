@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 
-/* Live props: the grimoire's page texture and the spinning armillary rings (adopted from details.js addProps). */
 export const propsGroup = new THREE.Group();
 const pending = []; // attached on the first update: addProps is still traversing the parent when it calls adoptProp
 let rings = null, spin = 0, lastT = null, hintEl = null;
@@ -42,7 +41,7 @@ function bookTexture() {
   c.fillStyle = g; c.fillRect(0, 0, LW, LH);
   for (let i = 0; i < 1800; i++) { c.fillStyle = `rgba(110,80,30,${Math.random() * .05})`; c.fillRect(Math.random() * LW, Math.random() * LH, 2 + Math.random() * 4, 2); }
   const M = 40, PW = LW / 2;
-  [0, PW].forEach(x0 => { // faint ruled margins
+  [0, PW].forEach(x0 => {
     c.strokeStyle = 'rgba(120,60,40,.35)'; c.lineWidth = 1;
     c.strokeRect(x0 + M - 8, 24, PW - 2 * M + 16, LH - 48);
   });
@@ -52,7 +51,7 @@ function bookTexture() {
       if (kind === 'h') { c.font = 'bold 25px "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif'; c.fillStyle = '#5a1a14'; y += 8; }
       else { c.font = (kind === 'i' ? 'italic ' : '') + '21px Georgia, "Times New Roman", serif'; c.fillStyle = '#0e0803'; }
       let lines = wrap(c, text, w), first = drop && n === 1;
-      if (first) { // drop cap
+      if (first) {
         c.font = 'bold 66px "Palatino Linotype", Palatino, Georgia, serif'; c.fillStyle = '#7a1c14'; c.fillText(text[0], x0 + M, y + 40);
         c.font = '21px Georgia, "Times New Roman", serif'; c.fillStyle = '#0e0803'; text = text.slice(1); lines = wrap(c, text, w - 54);
       }
@@ -62,7 +61,6 @@ function bookTexture() {
     return y;
   };
   page(LEFT, 0, true); page(RIGHT, PW, false);
-  // hand-drawn sigil: nested circles, a triangle and a fold of nine ticks
   const sx = PW + PW / 2, sy = 530; c.strokeStyle = '#3a1a10'; c.lineWidth = 2.2;
   [58, 46].forEach(r => { c.beginPath(); c.arc(sx, sy, r, 0, 7); c.stroke(); });
   c.beginPath(); for (let k = 0; k <= 3; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 3; c.lineTo(sx + 46 * Math.cos(a), sy + 46 * Math.sin(a)); } c.stroke();
@@ -71,7 +69,6 @@ function bookTexture() {
   const t = new THREE.CanvasTexture(cv); t.flipY = false; t.anisotropy = 8; t.encoding = THREE.sRGBEncoding; return t;
 }
 
-/* called by addProps for every prop mesh; returns true when we keep it as its own mesh */
 export function adoptProp(o) {
   if (o.material.name === 'Pages') { o.material = new THREE.MeshStandardMaterial({ map: bookTexture(), roughness: .9, color: 0xc9bca0 }); o.receiveShadow = true; pending.push(o); return true; }
   const g = o.name === 'globe_rings' ? o : o.parent && o.parent.name === 'globe_rings' ? o.parent : null; // two materials -> a group of meshes
@@ -80,7 +77,7 @@ export function adoptProp(o) {
   return true;
 }
 
-let G = null; /* { player, state } from main.js */
+let G = null;
 export const bindGame = g => { G = g; };
 const player = () => G && G.player;
 const idle = () => G && G.state.loc === 'rotunda' && !G.state.busy;
@@ -107,7 +104,7 @@ export function updateProps(t) {
   while (pending.length) propsGroup.attach(pending.pop());
   things.forEach(o => o.update && o.update(dt));
   if (rings) {
-    spin += (0 - spin) * (1 - Math.exp(-dt * 1.1)); // impulse decays smoothly back to the gentle speed
+    spin += (0 - spin) * (1 - Math.exp(-dt * 1.1));
     rings.rotateY((BASE + spin) * dt);
   }
   if (!hintEl) { hintEl = document.createElement('div'); hintEl.id = 'spinHint'; document.body.appendChild(hintEl); }

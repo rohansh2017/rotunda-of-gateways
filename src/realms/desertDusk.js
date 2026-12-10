@@ -6,11 +6,8 @@ import { followers } from '../sky.js';
 import { drift, jagged } from './common.js';
 import { shaderSky, rockBlob, noiseTexture } from './fireKit.js';
 
-/* 4 Desert Dusk: golden sand against violet-teal shade, a low sun ahead-left, long shadows, and a ruined temple
-   on the axis of a processional path with a half-buried colossus beside it. Far pyramids and mesas fade in haze. */
 const SUN = new THREE.Vector3(-90, 34, -150).normalize();
 
-/* dunes: flat inside r=22 (the walkable disc), then big soft dunes plus sharp ridged crests */
 function height(x, z) {
   const k = clamp((Math.hypot(x, z) - 22) / 45, 0, 1), s = k * k * (3 - 2 * k);
   const big = Math.pow(fbm(x * .008 + 3, z * .011, 4), 1.6) * 30;
@@ -18,7 +15,6 @@ function height(x, z) {
   return (big + crest) * s;
 }
 
-/* wind ripples as a bump map: wavy stripes warped by noise (data texture, repeated over the dunes) */
 const rippleTex = () => {
   const t = canvasTex(256, 256, (g, w, h) => {
     const img = g.createImageData(w, h);
@@ -27,10 +23,9 @@ const rippleTex = () => {
       img.data[o] = img.data[o + 1] = img.data[o + 2] = v * 255; img.data[o + 3] = 255;
     }
     g.putImageData(img, 0, 0);
-  }, { srgb: false, repeat: [110, 110] }); /* finer ripples; mip-mapping fades them out with distance */
+  }, { srgb: false, repeat: [110, 110] });
   return t;
 };
-/* flagstone paving for the processional path */
 const pavingTex = () => canvasTex(256, 256, (g, w, h) => {
   const r = mulberry(5); g.fillStyle = '#4a3d36'; g.fillRect(0, 0, w, h);
   for (let row = 0; row < 6; row++) {
@@ -41,7 +36,6 @@ const pavingTex = () => canvasTex(256, 256, (g, w, h) => {
   for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(60,40,30,${r() * .3})`; g.fillRect(r() * w, r() * h, 2 + r() * 4, 1 + r() * 2); }
 }, { repeat: [1, 9] });
 
-/* a fluted column shaft: the radius is pinched between 12 flutes, with a slight taper */
 function shaft(h, r) {
   const geo = new THREE.CylinderGeometry(r * .88, r, h, 48, 6), p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -60,11 +54,11 @@ export default function build() {
   const sky = shaderSky(`
     vec3 sd=vec3(${SUN.x.toFixed(3)},${SUN.y.toFixed(3)},${SUN.z.toFixed(3)});
     float y=max(d.y,0.),s=max(dot(d,sd),0.);
-    col=mix(vec3(1.,.74,.38),vec3(.78,.42,.5),smoothstep(0.,.14,y));   // gold at the horizon, rose, then violet overhead
+    col=mix(vec3(1.,.74,.38),vec3(.78,.42,.5),smoothstep(0.,.14,y));
     col=mix(col,vec3(.34,.24,.6),smoothstep(.1,.45,y));
     col=mix(col,vec3(.12,.07,.3),smoothstep(.4,.9,y));
-    col+=vec3(1.,.6,.25)*pow(s,6.)*.55+vec3(1.,.8,.5)*pow(s,60.)*.5+vec3(1.,.9,.6)*smoothstep(.9975,.9992,s)*2.5; // the sun disc
-    vec2 q=d.xz/(y+.3);float c=fbm3(vec3(q.x*.8,q.y*3.,uTime*.01));          // streaky cirrus lit from the sun side
+    col+=vec3(1.,.6,.25)*pow(s,6.)*.55+vec3(1.,.8,.5)*pow(s,60.)*.5+vec3(1.,.9,.6)*smoothstep(.9975,.9992,s)*2.5;
+    vec2 q=d.xz/(y+.3);float c=fbm3(vec3(q.x*.8,q.y*3.,uTime*.01));
     c=smoothstep(.45,.8,c)*smoothstep(0.,.3,y)*(1.-smoothstep(.5,.9,y));
     col=mix(col,vec3(1.,.62,.5)*(.8+.6*pow(s,3.)),c*.6);
     col=mix(col,vec3(.97,.6,.44)*.8,smoothstep(0.,-.1,d.y));
@@ -75,7 +69,6 @@ export default function build() {
   const disc = new THREE.Mesh(new THREE.CircleGeometry(14, 40), new THREE.MeshBasicMaterial({ color: hdr(0xfff1c9, 1.8), fog: false }));
   halo.position.copy(SUN).multiplyScalar(395); disc.position.copy(SUN).multiplyScalar(396); halo.lookAt(0, 0, 0); disc.lookAt(0, 0, 0); sunG.add(halo, disc);
 
-  /* terrain: golden sand, ripples, a little darker in the troughs */
   const N = 220, geo = new THREE.PlaneGeometry(500, 500, N, N); geo.rotateX(-Math.PI / 2);
   const p = geo.attributes.position, col = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
@@ -86,8 +79,7 @@ export default function build() {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, bumpMap: rippleTex(), bumpScale: .06 })); ground.receiveShadow = true; g.add(ground);
 
-  /* sandstone architecture: everything merged per kind so the whole ruin is a handful of draws */
-  const stone = new THREE.MeshStandardMaterial({ color: srgb(0xc9a678), roughness: .92, bumpMap: noiseTexture(6, 12, 256, 5, true), bumpScale: .06 }); /* smooth sandstone: the bump only breaks up the highlights */
+  const stone = new THREE.MeshStandardMaterial({ color: srgb(0xc9a678), roughness: .92, bumpMap: noiseTexture(6, 12, 256, 5, true), bumpScale: .06 });
   const solid = (parts, shadow = true) => { const m = new THREE.Mesh(BufferGeometryUtils.mergeBufferGeometries(parts), stone); m.castShadow = shadow; m.receiveShadow = true; g.add(m); return m; };
 
   const TZ = -38, top = 1.2, arch = [], cols = [], beams = [];
@@ -99,22 +91,21 @@ export default function build() {
     cols.push(place(new THREE.CylinderGeometry(.85, .95, .3, 24), x, top + .15, z), place(shaft(h, .6), x, y0 + h / 2, z));
     if (h > 7) { cols.push(place(new THREE.CylinderGeometry(.9, .62, .35, 24), x, y0 + h + .17, z), place(bx(1.9, .3, 1.9), x, y0 + h + .5, z)); intact.push([x, z]); }
   }));
-  const by = top + .3 + 7.2 + .65 + .5;                            // beams rest on the abaci of intact neighbouring columns
+  const by = top + .3 + 7.2 + .65 + .5;
   intact.forEach(([x, z]) => intact.forEach(([x2, z2]) => { if (z === z2 && x2 > x && x2 - x < 4.1) beams.push(place(bx(x2 - x, 1, 1.4), (x + x2) / 2, by, z)); }));
-  beams.push(place(bx(3, .9, 1.3), -7, 1 + .45, -23.5, .5, 0, .35));       // a fallen beam at the foot of the steps
+  beams.push(place(bx(3, .9, 1.3), -7, 1 + .45, -23.5, .5, 0, .35));
   /* colliders only matter inside the walkable disc (r=20.5): the fallen drums and path obelisks */
   const stuff = [];
   [[7, -12, .3], [-8, -5, -.5]].forEach(([x, z, a]) => {
     stuff.push(place(new THREE.CylinderGeometry(.62, .62, 3.4, 24), x, .62, z, a, 0, Math.PI / 2), place(new THREE.CylinderGeometry(.85, .7, .4, 24), x + Math.cos(a) * 2.1, .85, z - Math.sin(a) * 2.1, a, 0, Math.PI / 2));
     [-1, 0, 1].forEach(k => colliders.push({ x: x + Math.cos(a) * k * 1.3, z: z - Math.sin(a) * k * 1.3, r: .8 }));
   });
-  [6, -6, -16].forEach(z => [-3.6, 3.6].forEach(x => {                         // obelisks line the processional path
+  [6, -6, -16].forEach(z => [-3.6, 3.6].forEach(x => {
     stuff.push(place(new THREE.CylinderGeometry(.3, .55, 6, 4), x, 3, z, Math.PI / 4), place(new THREE.ConeGeometry(.3, .7, 4), x, 6.35, z, Math.PI / 4), place(bx(1.4, .5, 1.4), x, .25, z, Math.PI / 4));
     colliders.push({ x, z, r: .7 });
   }));
   solid(arch); solid(cols); solid(beams); solid(stuff);
 
-  /* half-buried colossus: a stone head tilted back, facing the path */
   const head = [], hm = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-.25, .74, .12)).setPosition(-24, .9, -14);
   head.push(new THREE.SphereGeometry(2.2, 28, 20).scale(.85, 1.15, .95), place(bx(.5, 2.6, 1.7), 1.85, -.2, 0), place(bx(.5, 2.6, 1.7), -1.85, -.2, 0),
     place(bx(.55, 1.2, .8), 0, -.2, 2, 0, .3), place(bx(2.2, .3, .6), 0, .75, 1.7), place(bx(1.2, .28, .5), 0, -.95, 1.7), place(bx(3, 1.4, 2), 0, -2.6, 0));
@@ -122,7 +113,6 @@ export default function build() {
   solid(head);
   colliders.push({ x: -24, z: -14, r: 3 });
 
-  /* the path: paving strip from under the return ring (z=19) to the temple steps */
   const pt = pavingTex(); pt.repeat.set(1, 8.6);
   const path = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 45), new THREE.MeshStandardMaterial({ map: pt, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2 }));
   path.rotation.x = -Math.PI / 2; path.position.set(0, .01, -2.5); path.receiveShadow = true; g.add(path);
@@ -136,7 +126,6 @@ export default function build() {
     colliders.push({ x, z, r: s * .85 }); n++;
   }
 
-  /* hazy giants far away: pyramids and mesas (fog does the aerial perspective) */
   const far = new THREE.MeshStandardMaterial({ color: srgb(0xb8896a), roughness: 1 });
   [[-70, -200, 45, 55], [110, -230, 60, 70], [190, -110, 40, 45], [-180, -100, 50, 60]].forEach(([x, z, w, h]) => {
     const m = new THREE.Mesh(new THREE.ConeGeometry(w, h, 4), far); m.rotation.y = Math.PI / 4 + x * .01; m.position.set(x, h / 2 - 12, z); g.add(m);
@@ -145,11 +134,9 @@ export default function build() {
     const m = new THREE.Mesh(jagged(new THREE.CylinderGeometry(w * .75, w, h, 14, 6), w * .12, .08, i), far); m.position.set(x, h / 2 - 10, z); g.add(m);
   });
 
-  /* low golden sun, teal-violet sky fill */
   g.add(new THREE.HemisphereLight(srgb(0x6a8ab0), srgb(0x5a4070), .65));
   const sun = new THREE.DirectionalLight(srgb(0xffb868), 2.4); sun.position.copy(SUN).multiplyScalar(100); g.add(sun);
 
-  /* blown sand, and glints on the dune faces (two sets that twinkle out of phase) */
   const dust = drift(450, { sx: 80, h: 6, sz: 80, y0: .1, vy: .05, sway: 3, size: .22, color: srgb(0xf0c890), opacity: .5 }); g.add(dust.points);
   const sparks = [0, 1].map(() => {
     const pos = new Float32Array(500 * 3);

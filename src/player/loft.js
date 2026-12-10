@@ -63,7 +63,6 @@ function vert(parts,o,m,x,y,z){
   for(const e of w){parts.si.push(e[0]);parts.sw.push(e[1]/sum);}
   return i;
 }
-/* an ellipsoid: joints, nose, knot, ears */
 function blob(parts,c,r,o){
   const rings=[];
   for(let k=0;k<=6;k++){const a=-Math.PI/2+Math.PI*k/6;rings.push({y:c[1]+r[1]*Math.sin(a),rx:r[0]*Math.cos(a)*(k%6?1:0),rz:r[2]*Math.cos(a)*(k%6?1:0),cx:c[0],cz:c[2]});}

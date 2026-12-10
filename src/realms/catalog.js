@@ -1,6 +1,5 @@
 import { TAU, mulberry, canvasTex } from '../util.js';
 
-/* ---------- realm catalogue and painted previews (shown inside the doors) ---------- */
 const REALMS=[
   {name:'Snow Peak',      door:0,accent:0x9fd8ff,css:'#9fd8ff'},
   {name:'Aurora Lake',    door:0,accent:0x6dffb0,css:'#6dffb0'},
@@ -66,7 +65,7 @@ function paintPreview(i,g,w,h){
       for(let k=0;k<9;k++){g.fillStyle=(k%2)?'rgba(10,0,30,.35)':'rgba(255,255,255,.1)';g.fillRect(w*(k/9),h*.65,w/9,h*.35);}
       g.strokeStyle='rgba(255,255,255,.45)';g.lineWidth=1.5;for(let k=0;k<14;k++){const x=r()*w,y=r()*h*.6,s=10+r()*28,a=r()*3;g.save();g.translate(x,y);g.rotate(a);g.strokeRect(-s/2,-s/2,s,s);g.restore();}
       glow(g,w*.5,h*.4,w*.3,'rgba(255,255,255,.3)');break;
-    default: /* the rotunda, seen from a realm's way back */
+    default:
       vgrad(g,w,h,[[0,'#2a1608'],[1,'#a8642a']]);glow(g,w*.5,h*.55,w*.5,'rgba(255,200,120,.8)');
       for(let k=0;k<5;k++){const x=w*(.1+k*.2);g.fillStyle='rgba(30,14,8,.8)';g.fillRect(x-6,h*.2,12,h*.8);}
       g.fillStyle='#e0bc72';g.fillRect(0,h*.88,w,3);

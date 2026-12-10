@@ -4,7 +4,7 @@ import { lin } from '../materials.js';
 const COLS=15,ROWS=13,N=COLS*ROWS,STEP=1/60;
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
 
-function restShape(){ /* avatar space, +z forward; folds are built into the rest shape */
+function restShape(){
   const r=new Float32Array(N*3);
   for(let i=0;i<ROWS;i++)for(let j=0;j<COLS;j++){
     const v=i/(ROWS-1),t=j/(COLS-1)*2-1,k=(i*COLS+j)*3;
@@ -35,7 +35,7 @@ function createCloak(bones,group){
   geo.setIndex(idx);
   const mesh=new THREE.Mesh(geo,null);mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.castShadow=true;
   const A=new THREE.Vector3(),B=new THREE.Vector3(),C=new THREE.Vector3(),m=new THREE.Matrix4(),m2=new THREE.Matrix4();
-  const caps=[ /* [boneA, boneB, radius]: legs, arms, torso */
+  const caps=[
     ['thighL','shinL',.1],['shinL','footL',.075],['thighR','shinR',.1],['shinR','footR',.075],
     ['uArmL','fArmL',.065],['fArmL','handL',.055],['uArmR','fArmR',.065],['fArmR','handR',.055],['hips','chest',.15]];
   const capPos=caps.map(()=>[new THREE.Vector3(),new THREE.Vector3()]);
@@ -71,7 +71,7 @@ function createCloak(bones,group){
         const k=(i*COLS+j)*3,t=j/(COLS-1)*2-1;
         if(i===0){p[k]=tgt[k];p[k+1]=tgt[k+1];p[k+2]=tgt[k+2];q[k]=p[k];q[k+1]=p[k+1];q[k+2]=p[k+2];continue;}
         const nx=nrm?nrm.getX(i*COLS+j):0,ny=nrm?nrm.getY(i*COLS+j):0,nz=nrm?nrm.getZ(i*COLS+j):-1;
-        const wd=-(nx*vel.x+nz*vel.z); /* relative wind along the normal */
+        const wd=-(nx*vel.x+nz*vel.z);
         let ax=nx*wd*5+left.x*t*sp*.9*v,ay=-3.5+ny*wd*5+sp*.45*v*v,az=nz*wd*5+left.z*t*sp*.9*v;
         ax+=Math.sin(time*2.3+i*.9+j*.5)*.25*v;az+=Math.sin(time*1.7+j*.8)*.3*v;
         const h2=STEP*STEP;
@@ -94,7 +94,6 @@ function createCloak(bones,group){
   }
   return {mesh,
     reset(){first=true;},
-    /* vel: world velocity of the body, left: unit vector to the body's left */
     update(dt,vel,left){
       group.updateMatrixWorld(true);targets();
       /* the cloth travels with the body (relative motion only), so lag comes from air drag and inertia, not from a stretched chain */

@@ -31,7 +31,6 @@ function view(key, kind, i, prio) {
 }
 export const realmView = (i, prio = 1) => view('r' + i, 'realm', i, prio);
 export const rotundaView = (d, prio = 2) => view('d' + d, 'rotunda', d, prio);
-/* exposure of the scene the realm's own return ring is drawn in (the final pass applies it to everything) */
 export const realmExposure = i => (views['r' + i] && views['r' + i].env && views['r' + i].env.look && views['r' + i].env.look.exposure) || 1;
 export const rotundaExposure = () => (rotundaLook && rotundaLook.exposure) || 1;
 
@@ -60,7 +59,7 @@ function poster(renderer, v, low) {
   const u = posterMat.uniforms; u.uCube.value = v.tex; u.uRot.value = v.rot; u.uMult.value = v.mult; u.uLow.value = low ? 1 : 0;
   renderer.setRenderTarget(posterRT); renderer.render(quadScene, quadCam);
   renderer.readRenderTargetPixels(posterRT, 0, 0, 256, 384, posterBuf);
-  setPreviewImage(v.i, posterBuf, 256, 384); /* the picker cards read this canvas, so they match the portal */
+  setPreviewImage(v.i, posterBuf, 256, 384);
 }
 
 function step(renderer, v, low) {

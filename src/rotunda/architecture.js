@@ -3,17 +3,14 @@ import { WALL_R as R, D2R, pol, smooth, TriBuilder, wrap, sweepFlat, fillPoly, f
 import { lin } from '../materials.js';
 import { instance } from '../models.js';
 
-/* The shell of the room: wall with real window openings, dado with raised panels, fluted pilasters,
-   cornice, windows with reveals, the rose window and the coffered dome. */
 export const H = 8;
 export const PILASTERS = [15, 45, 75, 105, 135, 165, 190, 230, 250, 290, 310, 350];
 const WINDOWS = [0, 30, 60, 120, 150, 180, 240, 300];
 export const ROSE = { a: 90, y: 5.15, r: 1.6 };
 const SILL = 3.45, SPRING = 5.65, WW = .95, DEPTH = .5, Y0 = 2.3;
 const g1 = v => [v, v, v];
-const sd = (a, a0) => (((a - a0 + 540) % 360) - 180) * D2R * R; /* signed arc length (m) from a0 */
+const sd = (a, a0) => (((a - a0 + 540) % 360) - 180) * D2R * R;
 
-/* baked ambient occlusion: darker where the wall meets a pilaster, the dado and the cornice */
 function wallAO(a, y) {
   let d = 1e9; for (const p of PILASTERS) d = Math.min(d, Math.abs(sd(a, p)));
   let ao = 1 - .5 * Math.exp(-Math.pow(Math.max(d - .33, 0) / .28, 2));
@@ -21,8 +18,7 @@ function wallAO(a, y) {
   return g1(ao);
 }
 
-/* A wall as a grid of vertical strips. Strips inside a hole skip their middle quad, so the openings are really
-   cut out of the wall. */
+/* Strips inside a hole skip their middle quad, so openings are really cut out of the wall. */
 function wallGrid(tb, y0, y1, holes, tile) {
   const cols = [];
   for (let i = 0; i <= 720; i++) cols.push({ a: i * .5, ord: -1 });
@@ -53,7 +49,6 @@ function archLoop() {
 }
 const roseLoop = () => Array.from({ length: 72 }, (_, i) => [ROSE.r * Math.cos(i / 72 * 2 * Math.PI), ROSE.y + ROSE.r * Math.sin(i / 72 * 2 * Math.PI)]);
 
-/* flat part -> wrapped onto the wall -> batch */
 const put = (arch, mat, geo, a0) => arch.add(mat, wrap(geo, a0));
 const prim = (geo, x, y, z, rz) => { if (rz) geo.rotateZ(rz); geo.translate(x, y, z); return geo; };
 
@@ -70,7 +65,6 @@ function buildWindow(arch, M, a0) {
   put(arch, M.stone, prim(new THREE.BoxGeometry(2 * WW + .7, .14, .32), 0, SILL - .07, .13), a0);
 }
 
-/* the hero rose window: stained glass, brass tracery, stone surround */
 function buildRose(arch, M) {
   const { a, y, r } = ROSE, loop = roseLoop(), z = -DEPTH + .1;
   let tb = new TriBuilder(); sweepFlat(tb, loop, [[0, -DEPTH], [0, 0]], g1(.7)); put(arch, M.stone, tb.geometry(), a);
@@ -106,9 +100,7 @@ function buildPilaster(arch, M, deg, shaft) {
   const add = (mat, geo, x, y, z) => { geo.translate(x, y, z); arch.add(mat, geo, F); };
   const box = (mat, w, h, d, b, y) => add(mat, rbox(w, h, d, b), 0, y, d / 2 - .02);
   arch.add(M.stone, shaft, F);
-  /* moulded base: plinth, torus, scotia, torus, fillet */
   box(M.stone, .94, .22, .44, .03, 0); box(M.brass, .84, .1, .4, .04, .22); box(M.brass, .72, .07, .34, .02, .32); box(M.brass, .8, .1, .37, .04, .39); box(M.stone, .68, .06, .31, .02, .49);
-  /* capital: neck, bell, two rows of leaves, volutes, abacus */
   const c = 6.35;
   box(M.brass, .62, .07, .29, .02, c); box(M.stone, .7, .3, .34, .05, c + .07);
   [-.22, 0, .22].forEach(x => { const g = new THREE.SphereGeometry(1, 10, 8); g.scale(.1, .18, .05); add(M.brass, g, x, c + .24, .24); });
@@ -117,7 +109,6 @@ function buildPilaster(arch, M, deg, shaft) {
   box(M.stone, .88, .12, .42, .03, c + .58); box(M.brass, .94, .05, .46, .02, c + .7);
 }
 
-/* raised walnut panels between the pilasters */
 function buildPanels(arch, M) {
   const P = [...PILASTERS].sort((p, q) => p - q), skip = [0, 60, 120, 180, 150];
   for (let i = 0; i < P.length; i++) {
@@ -137,16 +128,14 @@ function buildPanels(arch, M) {
 
 function buildMouldings(arch, M) {
   const ring = (mat, prof, col) => { const tb = new TriBuilder(); ringSweep(tb, prof, col || g1(1)); arch.add(mat, tb.geometry()); };
-  ring(M.stone, [[.1, 0], [.1, .22], [.06, .26], [.04, .3], [0, .3]]); /* skirting */
-  ring(M.walnut, [[0, 2.15], [.05, 2.15], [.07, 2.2], [.07, 2.3], [.04, 2.36], [0, 2.38]]); /* chair rail */
+  ring(M.stone, [[.1, 0], [.1, .22], [.06, .26], [.04, .3], [0, .3]]);
+  ring(M.walnut, [[0, 2.15], [.05, 2.15], [.07, 2.2], [.07, 2.3], [.04, 2.36], [0, 2.38]]);
   ring(M.brass, [[.075, 2.2], [.085, 2.21], [.085, 2.28], [.075, 2.29]]);
-  /* cornice: cyma crown over a dentil course */
   ring(M.plaster, [[0, 7.05], [.14, 7.05], [.14, 7.13], [.1, 7.15, 1], [.1, 7.4], [.2, 7.4], [.2, 7.48], [.3, 7.52, 1], [.42, 7.62, 1], [.5, 7.75, 1], [.5, 7.82], [.58, 7.85], [.58, 7.98], [.4, 8], [0, 8]]);
   ring(M.brass, [[.1, 7.22], [.115, 7.23], [.115, 7.32], [.1, 7.33]]);
   for (let i = 0; i < 200; i++) { const a = i / 200 * 360; arch.add(M.plaster, new THREE.BoxGeometry(.09, .12, .1), tf(...pol(a, R - .15, 7.34).slice(0, 3), -(a * D2R + Math.PI / 2))); }
 }
 
-/* the coffered dome: the surface itself is displaced into recessed coffers, so light and shadow are real */
 const DOME = { b: 4.4, rows: 5, cols: 24 };
 const domeR = t => 1 + (R - 1) * Math.cos(t * Math.PI / 2), domeY = t => H + DOME.b * Math.sin(t * Math.PI / 2);
 const domeN = t => { const dr = -(R - 1) * Math.sin(t * Math.PI / 2), dy = DOME.b * Math.cos(t * Math.PI / 2), l = Math.hypot(dr, dy); return [dy / l, -dr / l]; };
@@ -154,7 +143,6 @@ const cof = (u, t) => {
   const cu = (u * DOME.cols) % 1, inRow = t > .07 && t < .93, rv = (t - .07) / .86 * DOME.rows, cv = rv % 1;
   return { cu, cv, inRow, s: inRow ? smooth(0, .14, cu) * smooth(0, .14, 1 - cu) * smooth(0, .12, cv) * smooth(0, .12, 1 - cv) : 0 };
 };
-/* the Blender dome, batched with the rest of the room; returns false if the model is missing */
 function addModelDome(arch) {
   const m = instance('dome'); if (!m) return false;
   m.updateMatrixWorld(true);
@@ -182,7 +170,6 @@ function buildDome(arch, M) {
   const k = (nv / 2) * (nu + 1), nrm = g.attributes.normal, px = pos[k * 3], py = pos[k * 3 + 1], pz = pos[k * 3 + 2];
   if (nrm.getX(k) * -px + nrm.getY(k) * (H - py) + nrm.getZ(k) * -pz < 0) { for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, -nrm.getX(i), -nrm.getY(i), -nrm.getZ(i)); for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } g.setIndex(idx); }
   arch.add(M.dome, g);
-  /* a brass rosette in the floor of every coffer */
   const ros = new THREE.SphereGeometry(1, 6, 4); ros.scale(.11, .04, .11);
   const ring = new THREE.TorusGeometry(.1, .012, 4, 10); ring.rotateX(Math.PI / 2);
   const up = new THREE.Vector3(0, 1, 0);
@@ -192,7 +179,6 @@ function buildDome(arch, M) {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), new THREE.Quaternion().setFromUnitVectors(up, inward), new THREE.Vector3(sc, sc, sc));
     arch.add(M.brass, ros, m); arch.add(M.brass, ring, m);
   }
-  /* oculus: brass frame, stone collar, bright sky behind */
   const top = domeY(1), t1 = new THREE.TorusGeometry(1.02, .09, 8, 40); t1.rotateX(Math.PI / 2); t1.translate(0, top - .02, 0); arch.add(M.brass, t1);
   const t2 = new THREE.TorusGeometry(1.34, .12, 8, 40); t2.rotateX(Math.PI / 2); t2.translate(0, top - .12, 0); arch.add(M.stone, t2);
   const disc = new THREE.CircleGeometry(1.02, 40); disc.rotateX(Math.PI / 2); disc.translate(0, top + .05, 0); arch.add(M.oculus, disc);

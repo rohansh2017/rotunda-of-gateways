@@ -22,13 +22,13 @@ export function createWarm(ctx) {
     if (sun) sun.castShadow = !low;
     if (spawn) cam.position.set(spawn.x, 1.7, spawn.z);
     cam.updateMatrixWorld(true);
-    scene.add(ctx.holder); /* the avatar's materials get their programs for this scene's lights too */
+    scene.add(ctx.holder);
     const prevRT = renderer.getRenderTarget(), skipped = [];
     holdCaptures(true);
     try {
       for (const target of low ? [rt, null] : [rt]) { renderer.setRenderTarget(target); renderer.compile(scene, cam); }
       renderer.setRenderTarget(rt);
-      scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; skipped.push(o); } }); /* draw everything: uploads all buffers */
+      scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; skipped.push(o); } });
       renderer.render(scene, cam);
     } finally {
       skipped.forEach(o => { o.frustumCulled = true; });
@@ -50,7 +50,6 @@ export function createWarm(ctx) {
   queue(true);
 
   return {
-    /* run tasks until the budget (ms) is spent; at least one */
     step(budget) {
       const t0 = performance.now();
       do { const k = tasks.shift(); if (!k) return; try { k(); } catch (err) { console.error(err); } } while (tasks.length && performance.now() - t0 < budget);

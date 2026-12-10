@@ -9,7 +9,6 @@ import { PORTAL_VS, PORTAL_FS } from './portal/shader.js';
 import { buildSparks } from './portal/sparks.js';
 import { realmView, rotundaView, pump, isCapturing, realmExposure, rotundaExposure } from './portal/capture.js';
 
-/* ---------- gate builder: window surface, frame, sparks ---------- */
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const placeholder=new THREE.WebGLCubeRenderTarget(1).texture; /* bound until a capture exists (uHave=0 then) */
 function archPts(w,h,n){
@@ -45,7 +44,6 @@ const runeMat=(emis,accent,map)=>{
 /* glTF UVs have v=0 at the image top, so the model's rune strip needs an unflipped copy of the canvas texture */
 const runeStripGltf=runeStrip.clone();runeStripGltf.flipY=false;runeStripGltf.needsUpdate=true;
 const FRAME_MODELS=['door_ring','door_arch','door_lintel'];
-/* adds a clone of the shape's glTF frame; Glow -> the gate's tintable additive material, RuneBand -> animated rune emissive */
 function addModelFrame(shape,g,glowMat,emis,accent){
   const m=instance(FRAME_MODELS[shape]);if(!m)return false;
   const swap=mt=>mt.name==='Glow'?glowMat(1):mt.name==='RuneBand'?runeMat(emis,accent,runeStripGltf):mt;
@@ -53,8 +51,7 @@ function addModelFrame(shape,g,glowMat,emis,accent){
   g.add(m);return true;
 }
 function buildFrame(shape,D,g,glowMat,emis,spinners,accent,hasModel){
-  /* hasModel: a glTF frame already provides the static meshes, so only the animated/glow parts are added here */
-  if(shape===0){ /* sling-ring: brass hoop with orbiting spark arcs */
+  if(shape===0){
     if(!hasModel){
       const hoop=new THREE.Mesh(new THREE.TorusGeometry(2.2,.15,18,110),brass);hoop.position.y=D.cy;g.add(hoop);
       const outer=new THREE.Mesh(new THREE.TorusGeometry(2.48,.05,10,110),brass);outer.position.y=D.cy;g.add(outer);
@@ -63,7 +60,7 @@ function buildFrame(shape,D,g,glowMat,emis,spinners,accent,hasModel){
     [[2.05,1.3,.7],[1.9,1.1,-.9],[2.14,.8,1.3]].forEach(c=>{
       const arc=new THREE.Mesh(new THREE.TorusGeometry(c[0],.04,8,64,Math.PI*c[1]),glowMat(.95));arc.position.set(0,D.cy,.04);g.add(arc);spinners.push([arc,c[2]]);
     });
-  }else if(shape===1){ /* gothic arch of dark stone with a bright keystone */
+  }else if(shape===1){
     if(!hasModel){
       const outer=archPts(D.w+.9,D.h+.55,20).map(p=>p[1]===0?[p[0],-.3]:p);
       const s=new THREE.Shape(outer.map(p=>new THREE.Vector2(p[0],p[1])));
@@ -75,7 +72,7 @@ function buildFrame(shape,D,g,glowMat,emis,spinners,accent,hasModel){
     const trim=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),160,.035,6),glowMat(1));g.add(trim);
     const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.2),glowMat(1));gem.position.set(0,D.h+.12,.3);g.add(gem);spinners.push([gem,1.4,'y']);
     if(!hasModel)[-1,1].forEach(sx=>{const b=new THREE.Mesh(new THREE.BoxGeometry(.5,.3,.7),brass);b.position.set(sx*(D.w/2+.45),.15,0);g.add(b);});
-  }else{ /* lintel with a band of glowing runes */
+  }else{
     const mat=hasModel?null:runeMat(emis,accent,runeStrip);
     [-1,1].forEach(sx=>{
       if(!hasModel){const p=new THREE.Mesh(new THREE.BoxGeometry(.5,D.h+.5,.7),stoneMat);p.position.set(sx*(D.w/2+.25),(D.h+.5)/2,0);g.add(p);}
@@ -89,7 +86,6 @@ function buildFrame(shape,D,g,glowMat,emis,spinners,accent,hasModel){
 }
 
 
-/* frame glow: additive accent whose brightness varies irregularly along the metal, like heated wire */
 const glowTime={value:0};
 function glowMaterial(accent,a){
   const m=new THREE.MeshBasicMaterial({color:srgb(accent),transparent:true,opacity:a||1,blending:THREE.AdditiveBlending,depthWrite:false});
@@ -126,7 +122,6 @@ function buildGate(shape,accent,tex,opts){
   else outline=resample([[-D.w/2,0],[-D.w/2,D.h],[D.w/2,D.h],[D.w/2,0]],240);
   const sparks=buildSparks(outline,accentNow,opts.sparks?opts.sparks*3:700);g.add(sparks);
 
-  /* two view slots (A = current, B = incoming during the iris); each holds a captured view or null */
   const slots=[null,null],inv=new THREE.Matrix4();
   let clock=0,flash=0,lowNow=null,trans=false,burstE=0,cur=-1,sw=null; /* cur: realm shown, sw: {from,to} while a dial switch runs */
   const motion=reduceMotion?.25:1;
@@ -136,7 +131,6 @@ function buildGate(shape,accent,tex,opts){
     if(v){u['uRot'+S].value.copy(v.rot);
       const sceneE=isReturn?realmExposure(ownRealm):rotundaExposure();u['uMult'+S].value=v.mult/sceneE;}
   }
-  /* the render hook: runs inside the main renderer.render, with the real renderer and camera */
   portal.onBeforeRender=(renderer,scene,camera)=>{
     if(isCapturing())return;
     pump(renderer,scene);
@@ -150,7 +144,6 @@ function buildGate(shape,accent,tex,opts){
 
   const gate={group:g,portal,u,get sw(){return sw;},dims:D,halfW:D.w/2-.2,light,shape,accent:accentNow,accentTo,
     setAccent(c){setSRGB(accentTo,c);},
-    /* show realm ri at once (no transition) */
     setRealm(ri){cur=ri;sw=null;setView(0,realmView(ri,1));setView(1,null);u.uMix.value=0;trans=false;},
     /* dial.js drives a switch: begin (incoming realm in slot B, sweep direction), setProgress 0..1 each frame, end hands the view to slot A */
     beginSwitch(ri,dir){if(trans)gate.endSwitch();sw={from:cur,to:ri};setView(1,realmView(ri,1));u.uTexB.value=previewTex(ri);u.uDir.value=dir;trans=true;gate.burst();},

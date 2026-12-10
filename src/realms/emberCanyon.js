@@ -5,13 +5,11 @@ import { clamp, mulberry, fbm, spriteTex } from '../util.js';
 import { drift, flicker } from './common.js';
 import { GLSL_NOISE, shaderSky, noiseTexture } from './fireKit.js';
 
-/* 5 Ember Canyon: charcoal basalt walls that lean over a stone causeway, a lava river with a moving crust,
-   iron braziers, and a forge gate with a volcano at the end of the sight line. */
 const LAVA_FS = `varying vec3 vP;uniform float uTime,uDim;uniform vec3 uFlow;${GLSL_SRGB_TO_LINEAR}${GLSL_NOISE}
 void main(){
-  vec3 p=vP*.22-uFlow*uTime*.25;                       // the pattern drifts along uFlow
+  vec3 p=vP*.22-uFlow*uTime*.25;
   float n=fbm3(p+fbm3(p*.8)*1.2);
-  float crack=1.-smoothstep(0.,.1,abs(n-.5));           // glowing gaps between crust plates
+  float crack=1.-smoothstep(0.,.1,abs(n-.5));
   float hot=smoothstep(.62,.8,n);
   vec3 crust=vec3(.05,.035,.03)*(.5+n);
   vec3 lava=mix(vec3(.9,.18,.02),vec3(1.,.8,.25),hot)*1.6;
@@ -28,8 +26,7 @@ void main(){
 const lavaMat = (flow, dim) => new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uFlow: { value: new THREE.Vector3(...flow) }, uDim: { value: dim } },
   vertexShader: 'varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}', fragmentShader: LAVA_FS });
 
-/* A cliff face: depth d from the canyon axis is built from stepped strata layers, big erosion noise, fine noise and
-   a lean over the path above 7 m (the ground-level gap never drops below 9 m so the walkable strip stays clear). */
+/* Cliff face with a lean over the path above 7 m; the ground-level gap never drops below 9 m so the walkable strip stays clear. */
 function wallGeo(len, seed) {
   const geo = new THREE.PlaneGeometry(len, 46, Math.round(len / 1.6), 40), p = geo.attributes.position, col = new Float32Array(p.count * 3);
   const layer = k => fbm(k * 7.3 + seed, 1.7, 2);
@@ -53,7 +50,6 @@ export default function build() {
     col=vec3(.03,.012,.012)+vec3(.9,.25,.05)*glow*(.5+s*.9)+vec3(.12,.03,.02)*s*smoothstep(0.,.6,d.y);`);
   g.add(sky.mesh);
 
-  /* rock, causeway and bridge share a dark stone with ridged bump detail */
   const bump = noiseTexture(4, 9, 256, 5, true); bump.repeat.set(10, 3);
   const rock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, bumpMap: bump, bumpScale: 3, side: THREE.DoubleSide });
   const side = (s, seed) => { const geo = wallGeo(170, seed), q = geo.attributes.position;
@@ -71,11 +67,10 @@ export default function build() {
   const box = (w, h, d, x, y, z, m = slabMat) => { const bg = new THREE.BoxGeometry(w, h, d), n = bg.attributes.normal, uv = bg.attributes.uv;
     for (let i = 0; i < uv.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), [a, c] = ax > .5 ? [d, h] : ay > .5 ? [w, d] : [w, h]; uv.setXY(i, uv.getX(i) * a / 3, uv.getY(i) * c / 3); }
     const b = new THREE.Mesh(bg, m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; g.add(b); return b; };
-  box(14.8, 1.6, 53, 0, -.8, -11.5); box(14.8, 1.6, 53, 0, -.8, -78.5);                 // causeway, top at y=0
+  box(14.8, 1.6, 53, 0, -.8, -11.5); box(14.8, 1.6, 53, 0, -.8, -78.5);
   box(14.8, 1.2, 14, 0, -.6, -45); [-1, 1].forEach(s => { box(.5, 1.1, 14, s * 7, .55, -45); box(.5, .5, 106, s * 7.05, .2, -52); });
   [-1, 1].forEach(s => { const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 4, 6), slabMat); pier.position.set(s * 4.2, -2.2, -45); g.add(pier); });
 
-  /* hexagonal basalt columns standing in the lava beside the causeway */
   const hexGeo = new THREE.CylinderGeometry(.9, .9, 1, 6, 1); hexGeo.translate(0, .5, 0);
   const cols = new THREE.InstancedMesh(hexGeo, new THREE.MeshStandardMaterial({ color: srgb(0x26222a), roughness: .8, bumpMap: bump, bumpScale: 2 }), 80), M = new THREE.Matrix4();
   for (let i = 0; i < 80; i++) {
@@ -84,7 +79,6 @@ export default function build() {
   }
   cols.castShadow = true; g.add(cols);
 
-  /* braziers: one merged iron geometry + one merged flame geometry, animated in the shader */
   const profile = [[0, 0], [.35, 0], [.12, .15], [.13, .85], [.5, 1.02], [.56, 1.3], [.5, 1.3], [.42, 1.12], [0, 1.12]].map(v => new THREE.Vector2(...v));
   const bzs = [], flames = [], colliders = [], light = [];
   [0, -16, -32, -58, -74, -90].forEach(z => [-1, 1].forEach(s => {
@@ -97,7 +91,6 @@ export default function build() {
     vertexShader: 'attribute float aPh;varying vec2 vUv;varying float vPh;void main(){vUv=uv;vPh=aPh;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: FLAME_FS });
   g.add(new THREE.Mesh(BufferGeometryUtils.mergeBufferGeometries(flames), flameMat));
 
-  /* forge gate and volcano closing the sight line */
   const pil = new THREE.MeshStandardMaterial({ color: srgb(0x1e1a1e), roughness: .85, bumpMap: bump, bumpScale: 3 });
   [-1, 1].forEach(s => { const p = new THREE.Mesh(new THREE.CylinderGeometry(5, 6.2, 52, 6), pil); p.position.set(s * 14, 24, -112); g.add(p); });
   const forge = new THREE.Mesh(new THREE.PlaneGeometry(30, 50), lavaMat([0, -.5, 0], 1)); forge.position.set(0, 24, -128); g.add(forge); lavas.push(forge.material);
@@ -106,7 +99,7 @@ export default function build() {
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(220, 160), new THREE.MeshBasicMaterial({ map: spriteTex, color: srgb(0xff6a20).multiplyScalar(.9), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   halo.position.set(0, 70, -215); g.add(halo);
 
-  g.add(new THREE.HemisphereLight(srgb(0x8a6050), srgb(0x5a2410), 1.1) /* warm bounce for the dark side walls */);
+  g.add(new THREE.HemisphereLight(srgb(0x8a6050), srgb(0x5a2410), 1.1));
   [0, -30, -62].forEach((z, i) => { const l = new THREE.PointLight(srgb(0xff7a2a), 3.2, 48, 1.3); l.position.set(0, 2.5, z); g.add(l); light.push([l, i]); });
   const sun = new THREE.DirectionalLight(srgb(0xff9a60), .8); sun.position.set(-12, 28, 14); g.add(sun);
   const em = drift(500, { sx: 20, h: 30, sz: 150, y0: 0, vy: 2.2, sway: .6, size: .14, color: srgb(0xff8a3a), add: true }); em.points.position.z = -60; g.add(em.points);

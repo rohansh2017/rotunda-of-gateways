@@ -7,13 +7,11 @@ import { plaster, walnut, stone, floorTex, skyTex, roseTex, blobTex } from './ro
 import { H, PILASTERS, buildArchitecture } from './rotunda/architecture.js';
 import { buildSconces, buildEye, buildChalice, buildFurniture, addProps, shadowMesh, wallShadow, shaftMesh, flameMesh, flameUniforms } from './rotunda/details.js';
 
-/* ---------- the rotunda: assembled from src/rotunda/* ---------- */
 const rotunda = new THREE.Group();
 const R = 9.6;
 const toRad = d => d * Math.PI / 180;
 const onWall = (deg, r) => new THREE.Vector3(Math.cos(toRad(deg)) * r, 0, Math.sin(toRad(deg)) * r);
 
-/* shared materials: brass and darkWood are imported by other modules */
 const brass = new THREE.MeshStandardMaterial({ color: srgb(0xb8893a), metalness: .85, roughness: .35 });
 const darkWood = new THREE.MeshStandardMaterial({ color: srgb(0x1a0e09), roughness: .95, metalness: 0 });
 const std = o => new THREE.MeshStandardMaterial(o);
@@ -39,11 +37,9 @@ const M = {
   shaft: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
 };
 
-/* floor: polished parquet, glossy enough for soft highlights from the lamps */
 const floor = new THREE.Mesh(new THREE.CircleGeometry(R + .15, 128), std({ map: floorTex, roughness: .38, metalness: .05 }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; rotunda.add(floor);
 
-/* architecture, furniture, props: merged by material */
 const arch = new Batch(), props = new Batch(), cast = new Batch(), flames = new Batch(), glow = new Batch();
 const colliders = [], shadows = [];
 buildArchitecture(arch, M);
@@ -61,7 +57,6 @@ const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: spriteTex, color: 
 const eyeLight = new THREE.PointLight(srgb(0xc8ffd8), .3, 9, 1.5); eye.add(eyeLight);
 rotunda.add(chalice, eye);
 
-/* lights: cool sky from above, warm key from the lamps, cool oculus, warm window key (the one shadow caster) */
 const hemi = new THREE.HemisphereLight(srgb(0xa9bde6), srgb(0x4a2c1a), .75);
 const keyLight = new THREE.PointLight(srgb(0xffd9a0), .9, 26, 1.2); keyLight.position.set(0, H - .8, 0);
 const oculusLight = new THREE.PointLight(srgb(0xaec8ff), .5, 18, 1.5); oculusLight.position.set(0, 11, 0);
@@ -77,7 +72,7 @@ function updateRotunda(t) {
   const k = i => .85 + .15 * Math.sin(t * 9 + i) * Math.sin(t * 3.7 + i * 2);
   M.flameA.color.copy(hdr(0xffc070, 3)).multiplyScalar(k(0)); M.flameB.color.copy(hdr(0xffc070, 3)).multiplyScalar(k(2.3));
   flameUniforms.uTime.value = t;
-  M.glow.opacity = .85 + .08 * Math.sin(t * 9) * Math.sin(t * 3.7) + .05 * Math.sin(t * 2.1); /* halo flickers with the flames */
+  M.glow.opacity = .85 + .08 * Math.sin(t * 9) * Math.sin(t * 3.7) + .05 * Math.sin(t * 2.1);
   eye.position.y = 1.58 + Math.sin(t * 1.2) * .03;
   eye.userData.rings.forEach((r, i) => { r.rotation.z += .004 * (i % 2 ? -1 : 1) * (i + 1); });
   M.gem.color.copy(hdr(0x2fe08a, .8 + .1 * Math.sin(t * 2)));

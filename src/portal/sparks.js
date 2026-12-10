@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { mulberry } from '../util.js';
 import { GLSL_OUTPUT } from '../materials.js';
 
-/* Sling-ring sparks: all motion is computed in the vertex shader from time and a per-instance seed. */
 const VS = `attribute vec4 aSeed;uniform float uTime,uBurst,uSize,uTint,uOutN;uniform sampler2D uOutline;uniform vec3 uAccent;
 varying vec2 vQ;varying vec3 vCol;
 float h(float x){return fract(sin(x*127.1+311.7)*43758.5453);}

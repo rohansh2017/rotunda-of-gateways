@@ -7,9 +7,9 @@ import * as THREE from 'three';
 
 /* look = per-scene mood. Every field is optional; withLook() fills the gaps from DEFAULT_LOOK. */
 const DEFAULT_LOOK = {
-  exposure: 1,                                   // linear multiplier before ACES (renderer.toneMappingExposure)
+  exposure: 1,
   bloom: { strength: 0.3, radius: 0.5, threshold: 1 }, // threshold: a pixel blooms where its brightest channel (after exposure) exceeds it
-  vignette: 0.25,                                // 0 = none, 1 = corners fully black
+  vignette: 0.25,
   tint: [1, 1, 1],                               // display-space colour grade multiplier, e.g. [1.04, 1, 0.94] is warm
 };
 const lookCache = new WeakMap();
@@ -45,7 +45,6 @@ vec3 tap(vec2 o){
 }
 void main(){gl_FragColor=vec4((tap(vec2(-.5,-.5))+tap(vec2(.5,-.5))+tap(vec2(-.5,.5))+tap(vec2(.5,.5)))*.25,1.);}`;
 
-/* 9-tap gaussian along uDir (one texel step); run horizontally then vertically */
 const BLUR_FS = `varying vec2 vUv;uniform sampler2D tMap;uniform vec2 uDir;
 void main(){
   vec3 c=texture2D(tMap,vUv).rgb*.227027;
@@ -71,7 +70,7 @@ void main(){
   vec3 b=bw(1.)*safe(texture2D(tB0,vUv).rgb)+bw(.8)*safe(texture2D(tB1,vUv).rgb)+bw(.6)*safe(texture2D(tB2,vUv).rgb)
         +bw(.4)*safe(texture2D(tB3,vUv).rgb)+bw(.2)*safe(texture2D(tB4,vUv).rgb);
   c+=b*uStrength;
-  c=ACESFilmicToneMapping(c);                          /* uses toneMappingExposure, a uniform below */
+  c=ACESFilmicToneMapping(c);
   c*=uTint;
   c*=1.-uVignette*smoothstep(.35,1.,length(vUv-.5)*1.4142);
   c=toSRGB(c);
@@ -108,7 +107,7 @@ export function createPipeline(renderer) {
   for (let i = 0; i < MIPS; i++) finalU['tB' + i] = { value: mipA[i].texture };
   const finalMat = pass(FINAL_FS, finalU);
 
-  function blur(i) { // separable gaussian on mip i: A -> B (horizontal) -> A (vertical)
+  function blur(i) {
     const w = mipA[i].width, h = mipA[i].height;
     blurMat.uniforms.tMap.value = mipA[i].texture; blurMat.uniforms.uDir.value.set(1 / w, 0); run(blurMat, mipB[i]);
     blurMat.uniforms.tMap.value = mipB[i].texture; blurMat.uniforms.uDir.value.set(0, 1 / h); run(blurMat, mipA[i]);
@@ -128,7 +127,7 @@ export function createPipeline(renderer) {
     low = isLow || !isGL2;
     renderer.setPixelRatio(low ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.toneMapping = low ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-    renderer.outputEncoding = THREE.sRGBEncoding; // used by the direct path and by the final pass target (the canvas)
+    renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.getSize(size); setSize(size.x, size.y);
   }
 
@@ -160,7 +159,7 @@ export function createPipeline(renderer) {
     }
 
     renderer.setRenderTarget(sceneRT);
-    renderer.render(scene, camera); // linear HDR, background colour (linear) cleared by three
+    renderer.render(scene, camera);
     const counts = { c: info.render.calls, t: info.render.triangles, p: info.render.points, l: info.render.lines };
 
     const b = look.bloom, on = b.strength > 0;

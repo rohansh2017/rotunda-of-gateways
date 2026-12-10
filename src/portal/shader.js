@@ -18,7 +18,6 @@ vec3 aces(vec3 c){
   const mat3 O=mat3(vec3(1.60475,-.10208,-.00327),vec3(-.53108,1.10813,-.07276),vec3(-.07367,-.00605,1.07602));
   c=I*(c/.6);c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.432951)+.238081);return clamp(O*c,0.,1.);
 }
-/* metres from the nearest rim, positive inside the opening (the floor edge is not a rim) */
 float sdOpen(vec2 p){
   vec2 h=uDims*.5;
   if(uShape==0)return h.x-length(p);
@@ -41,7 +40,7 @@ vec3 viewDir(vec3 rd){
 }
 vec3 sampleCube(samplerCube cube,mat3 rot,float mult,vec3 rd,vec3 inward,float ca){
   vec3 d=viewDir(rd);
-  vec3 dr=viewDir(normalize(rd+inward*ca)),db=viewDir(normalize(rd-inward*ca)); /* chromatic split at the rim */
+  vec3 dr=viewDir(normalize(rd+inward*ca)),db=viewDir(normalize(rd-inward*ca));
   vec3 c=vec3(textureCube(cube,rot*dr).r,textureCube(cube,rot*d).g,textureCube(cube,rot*db).b)*mult;
   /* captured HDR can reach 20+: roll the brightest channel off, scaling the whole colour so hue is kept */
   float m=max(c.r,max(c.g,c.b)),m2=min(m,.4)+.35*(1.-exp(-max(m-.4,0.)/.35));
@@ -54,16 +53,14 @@ void main(){
   vec2 pn=p/h;float ang=atan(pn.y,pn.x);
   vec2 inw=-normalize(pn+1e-4);
   float t=uTime;
-  /* every overlay (lens, glass, rim) fades out as the camera reaches the gate plane, so the live view is the plain destination at the crossing */
   float nz=mix(1.,smoothstep(.25,1.6,uCam.z),uLive*(1.-uSkip)*(gl_FrontFacing?1.:0.));
   float flow=fbm(vLocal.xy*3.2+vec2(0.,-t*.3));
-  /* lens: strong only within ~0.7 m of the rim */
   /* the lens is metres wide, so up close it fills the screen: ease it to a quarter strength inside ~1.5 m */
   float rimK=pow(clamp(1.-e/.75,0.,1.),2.)*nz*mix(1.,.25+.75*smoothstep(1.5,6.,uCam.z),uLive*(1.-uSkip)*(gl_FrontFacing?1.:0.));
   float bulge=rimK*(.55+.35*(flow-.5)*2.+.1*uHover)+uFlash*.15*rimK;
   vec3 F=vec3(vLocal.xy+inw*bulge*.55+vec2(flow-.5,fbm(vLocal.xy*3.2+7.)-.5)*rimK*.5,0.);
   vec3 rd=normalize(F-uCam);
-  rd+=vec3(fbm(vLocal.xy*2.+t*.07)-.5,fbm(vLocal.xy*2.+9.-t*.06)-.5,0.)*.006; /* faint heat shimmer, calm centre */
+  rd+=vec3(fbm(vLocal.xy*2.+t*.07)-.5,fbm(vLocal.xy*2.+9.-t*.06)-.5,0.)*.006;
   rd=normalize(rd);
   vec3 inward3=vec3(inw,0.)*.5;float ca=rimK*.05;
 
@@ -74,35 +71,32 @@ void main(){
   if(lv<.999){
   if(uMix<.999){
     if(uHaveA>.5)a=sampleCube(uCubeA,uRotA,uMultA,rd,inward3,ca);
-    else a=srgbToLinear(texture2D(uTexA,clamp(vUv,.001,.999)).rgb)*.8; /* painted preview until the capture exists */
+    else a=srgbToLinear(texture2D(uTexA,clamp(vUv,.001,.999)).rgb)*.8;
   }
   if(uMix>.001){
     if(uHaveB>.5)b=sampleCube(uCubeB,uRotB,uMultB,rd,inward3,ca);
     else b=srgbToLinear(texture2D(uTexB,clamp(vUv,.001,.999)).rgb)*.8;
   }
   }
-  /* dial switch: crossfade of both live realms with a slow noise drift; exactly 0 or 1 at rest */
   float inB=uMix<.001?0.:uMix>.999?1.:clamp(uMix+(fbm(vLocal.xy*1.3+t*.15)-.5)*.16*sin(3.14159*uMix),0.,1.);
   float band=0.;
   vec3 col=mix(a,b,inB);
   if(lv>0.){
     vec2 dl=F.xy-vLocal.xy,jx=dFdx(vLocal.xy),jy=dFdy(vLocal.xy);
     float det=jx.x*jy.y-jy.x*jx.y,ok=abs(det)>1e-12?1.:0.;det=ok>.5?det:1.;
-    vec2 pxo=vec2(jy.y*dl.x-jy.x*dl.y,-jx.y*dl.x+jx.x*dl.y)/det*ok; /* metres on the opening -> pixels */
+    vec2 pxo=vec2(jy.y*dl.x-jy.x*dl.y,-jx.y*dl.x+jx.x*dl.y)/det*ok;
     vec2 ca2=(inw.x*vec2(jy.y,-jx.y)+inw.y*vec2(-jy.x,jx.x))/det*ok*rimK*.04;
     vec2 uv0=(gl_FragCoord.xy+pxo)/uRes;
     vec3 L=vec3(texture2D(uRT,clamp(uv0+ca2/uRes,.001,.999)).r,texture2D(uRT,clamp(uv0,.001,.999)).g,texture2D(uRT,clamp(uv0-ca2/uRes,.001,.999)).b)*uMultL;
     float lm=max(L.r,max(L.g,L.b)),lk=.6*uCap;L*=(min(lm,lk)+(uCap-lk)*(1.-exp(-max(lm-lk,0.)/(uCap-lk))))/max(lm,1e-4); /* soft ceiling, see main.js */
     if(inB>0.&&uLiveB>.5){vec3 Lb=vec3(texture2D(uRTB,clamp(uv0+ca2/uRes,.001,.999)).r,texture2D(uRTB,clamp(uv0,.001,.999)).g,texture2D(uRTB,clamp(uv0-ca2/uRes,.001,.999)).b)*uMultLB;L=mix(L,Lb,inB);}
-    col=mix(col,L,lv); /* true colours: after the crossing this is exactly what the camera sees */
+    col=mix(col,L,lv);
   }
 
-  /* glassy depth: slightly dim and cool just inside the rim so the hot line reads against the view */
   col*=mix(1.,mix(.55,1.,smoothstep(0.,.45,e)),nz);
   if(uShape>0)col*=mix(1.,mix(.3,1.,smoothstep(0.,2.2,p.y+h.y)),nz); /* arch and lintel: the threshold at the floor is shadowed, the lit floor behind would otherwise glare */
   col+=uAccent*(.18*smoothstep(.7,0.,e)+.1*uHover*smoothstep(1.2,0.,e))*nz;
 
-  /* molten rim: thin, irregular, hot centre fading to gold then the accent */
   float boost=uHover*.6+uFlash;
   float w=.025+.035*flow+.01*uHover;
   float line=smoothstep(w,0.,e+(flow-.5)*.035);
@@ -118,7 +112,6 @@ void main(){
 ${GLSL_OUTPUT}
 }`;
 
-/* flat poster of a cube map, tone mapped and encoded by hand into an 8-bit target; it fills the picker cards */
 export const POSTER_FS = `precision highp float;
 uniform samplerCube uCube;uniform mat3 uRot;uniform float uMult,uLow;varying vec2 vUv;
 ${PORTAL_FS.match(/vec3 aces[\s\S]*?\n\}/)[0]}

@@ -23,7 +23,7 @@ const doors=DOOR_DEFS.map((def,i)=>{
     realmIndex(){return realms[d.choice];},
     setChoice(k){
       if(k===d.choice)return;
-      d.choice=k;gate.setAccent(REALMS[realms[k]].accent);gate.setRealm(realms[k]); /* instant; the dial (portal/dial.js) does the animated gradient switch */
+      d.choice=k;gate.setAccent(REALMS[realms[k]].accent);gate.setRealm(realms[k]);
     },
     update(t,dt,hovered){
       d.hover=lerp(d.hover,hovered?1:0,1-Math.exp(-dt*8));

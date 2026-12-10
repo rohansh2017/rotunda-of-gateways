@@ -5,14 +5,11 @@ import { followers, starField } from '../sky.js';
 import { drift } from './common.js';
 import { smooth, ridge, part, merge, polarTerrain, pineGeo, instances, hipRoof } from './coldKit.js';
 
-/* 1 Aurora Lake: a timber jetty with warm lanterns runs out over a mirror-still lake to a pavilion.
-   The sky is a shader dome with curtains all the way round; the water reflects the same sky function. */
 const MOON = new THREE.Vector3(.35, .42, -.83).normalize();
 const WATER_Y = -.3;
 const T = { value: 0 };
 
-/* Sky function shared by the dome and the water. Curtains: wavy lower edge, fast fade upward, and a ray
-   structure from high-frequency noise along the horizon angle. pn() is periodic so there is no seam. */
+/* Sky shared by the dome and the water; pn() is periodic so there is no seam. */
 const SKY_GLSL = GLSL_SRGB_TO_LINEAR + `
 uniform float uT;uniform vec3 uMoon;
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
@@ -45,7 +42,6 @@ function skyDome(U) {
     fragmentShader: SKY_GLSL + 'varying vec3 vD;void main(){gl_FragColor=vec4(srgbToLinear(min(skyCol(normalize(vD)),vec3(1.2))),1.);' + GLSL_OUTPUT + '}' }));
   m.renderOrder = -10; m.frustumCulled = false; followers.push(m); return m;
 }
-/* Water: reflect the sky through animated ripple normals; alpha lets the mirrored shoreline show through. */
 function water(U) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100), new THREE.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false, fog: false,
@@ -63,7 +59,6 @@ function water(U) {
   m.rotation.x = -Math.PI / 2; m.position.y = WATER_Y; m.renderOrder = 1; return m;
 }
 
-/* terrain: lake bed far below, a wavering shoreline at r~90, forested hills, then two snowy ranges */
 function height(x, z, r) {
   const shore = 88 + 28 * fbm(x * .012 + 3, z * .012, 3), s = smooth(0, 1, (r - shore) / 30);
   let h = -3 + s * (3.2 + 18 * fbm(x * .02, z * .02, 3));
@@ -91,16 +86,15 @@ const plankTex = canvasTex(256, 256, (g, w, h) => {
 const deck = (w, l, x, z) => { const g = new THREE.BoxGeometry(w, .3, l); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 2.4, uv.getY(i) * l / 2.4); g.translate(x, -.15, z); return g; };
 const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n), box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 
-/* everything made of timber (vertex colours, one draw call) and everything that glows (another) */
 function dockParts() {
   const wood = [], glow = [], posts = [], lamps = [];
   const W = (g, hex, pos, rot, sc) => wood.push(part(g, hex, pos, rot, sc));
-  const lamp = (x, z) => { /* lantern post: pole, bracket, glowing paper lantern with cap and base */
+  const lamp = (x, z) => {
     W(cyl(.05, .07, 2.5), 0x2a1a10, [x, 1.25, z]); W(box(.5, .05, .05), 0x2a1a10, [x * .0 + (x > 0 ? -.2 : .2) + x, 2.5, z]);
     const lx = x + (x > 0 ? -.4 : .4); glow.push(part(box(.26, .36, .26), 0xffb060, [lx, 2.25, z])); W(box(.34, .05, .34), 0x1a100a, [lx, 2.46, z]); W(box(.3, .04, .3), 0x1a100a, [lx, 2.04, z]);
     lamps.push([lx, 2.25, z]);
   };
-  for (let z = -3; z >= -22; z -= 2.5) for (const s of [-1, 1]) { /* piles + rail posts + rail */
+  for (let z = -3; z >= -22; z -= 2.5) for (const s of [-1, 1]) {
     W(cyl(.13, .16, 3.4), 0x2a1a10, [s * 1.3, -.2, z]); W(cyl(.07, .07, 1.0), 0x3a2618, [s * 1.3, .5, z]);
   }
   for (const s of [-1, 1]) { W(box(.09, .09, 19.5), 0x3a2618, [s * 1.3, 1.0, -12.5]); W(box(.06, .06, 19.5), 0x3a2618, [s * 1.3, .6, -12.5]); }
@@ -108,14 +102,12 @@ function dockParts() {
   for (const s of [-1, 1]) { W(box(.09, .09, 11), 0x3a2618, [s * 4.2, 1.0, 3.5]); W(box(.09, .09, 11), 0x3a2618, [s * 4.2, .6, 3.5]); }
   W(box(8.4, .09, .09), 0x3a2618, [0, 1.0, 9.1]);
   [[-1.3, -5], [1.3, -10.5], [-1.3, -16], [1.3, -21], [-4.2, 2], [4.2, 2]].forEach(([x, z]) => lamp(x, z));
-  /* pavilion: four posts, beams, two-tier hip roof, hanging lantern, bench */
   const PZ = -27;
   for (const x of [-3, 3]) for (const z of [-3, 3]) { W(cyl(.3, .3, .3), 0x4a3828, [x, .15, PZ + z]); W(cyl(.2, .22, 4.1), 0x5a2a1c, [x, 2.2, PZ + z]); }
   for (const s of [-3, 3]) { W(box(6.6, .3, .3), 0x4a2216, [0, 4.35, PZ + s]); W(box(.3, .3, 6.6), 0x4a2216, [s, 4.35, PZ]); W(box(5.6, .12, .12), 0x3a2618, [0, .95, PZ + s]); }
   for (const rf of [hipRoof(5.8, 4.5, 1.05, 1.05, 0x3b5566), hipRoof(3.0, 6.0, 1, 1, 0x3b5566)]) { rf.translate(0, 0, PZ); wood.push(rf); }
   W(cyl(.04, .2, 1, 6), 0x8a6a3a, [0, 8.9, PZ]); W(cyl(.01, .01, 1.2, 3), 0x111111, [0, 3.8, PZ]);
   glow.push(part(new THREE.SphereGeometry(.4, 12, 10), 0xffb060, [0, 3.2, PZ], 0, [1, 1.2, 1])); W(box(2.6, .4, .7), 0x3a2618, [0, .35, PZ - 2.4]);
-  /* a small rowboat tied to the jetty, with a lantern at the bow */
   const boat = new THREE.SphereGeometry(1, 14, 8); boat.scale(.85, .38, 2.3);
   const bp = part(boat, 0x4a2c1a, [3.1, -.1, -11], [0, .12, 0]);
   glow.push(part(new THREE.SphereGeometry(.14, 8, 6), 0xffb060, [3.0, .45, -13.1]));
@@ -130,7 +122,6 @@ export default function build() {
   const tg = polarTerrain({ rMax: 500, nT: 300, nR: 90, height, colorFn: color });
   const landMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
   g.add(new THREE.Mesh(tg, landMat));
-  /* hills of moonlit pines along the shore */
   const trees = [];
   for (let i = 0, k = 0; i < 260 && k < 3000; k++) {
     const a = r() * TAU, d = 80 + r() * 90, x = Math.cos(a) * d, z = Math.sin(a) * d, h = height(x, z, d);
@@ -141,7 +132,6 @@ export default function build() {
   const pines = [pineGeo(1, 4), pineGeo(2, 5), pineGeo(3, 6)].map((geo, v) => instances(geo, pineMat, trees.filter((_, i) => i % 3 === v), false));
   pines.forEach(p => g.add(p));
 
-  /* the dock */
   const d = dockParts();
   const deckMat = new THREE.MeshStandardMaterial({ map: plankTex, roughness: .85 });
   const deckMesh = new THREE.Mesh(merge([deck(9.4, 13, 0, 3.5), deck(2.8, 20, 0, -13), deck(8, 8, 0, -27)]), deckMat);
@@ -153,7 +143,6 @@ export default function build() {
   d.lamps.forEach(([x, , z]) => colliders.push({ x: x * 1.0, z, r: .25 }));
   colliders.push({ x: 0, z: -29.4, r: 1 });
 
-  /* mirrored copy under the water: shoreline, pines and the whole dock appear reflected */
   const mirror = new THREE.Group(); mirror.scale.y = -1; mirror.position.y = 2 * WATER_Y;
   mirror.add(new THREE.Mesh(aboveWater(tg), landMat));
   pines.forEach(p => { const im = new THREE.InstancedMesh(p.geometry, pineMat, p.count); im.instanceMatrix = p.instanceMatrix; im.frustumCulled = false; mirror.add(im); });
@@ -161,7 +150,6 @@ export default function build() {
   g.add(mirror);
   g.add(water(U));
 
-  /* light: cold moonlight (shadow caster) and warm lanterns */
   g.add(new THREE.HemisphereLight(srgb(0x3a5f8a), srgb(0x0a1420), .55));
   const moon = new THREE.DirectionalLight(srgb(0xaac8ff), .9); moon.position.copy(MOON).multiplyScalar(70); g.add(moon);
   const pl = (x, y, z, k, dist) => { const l = new THREE.PointLight(srgb(0xffb060), k, dist, 1.6); l.position.set(x, y, z); g.add(l); return l; };
