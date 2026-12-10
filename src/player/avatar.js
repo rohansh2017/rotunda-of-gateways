@@ -1,7 +1,4 @@
-/* The sorcerer: a skinned, lofted body (see loft.js) on a 17 bone rig, animated procedurally.
-   Legs use two-bone IK with feet locked in world space while planted (no skating); the gait phase comes from
-   gait.js and is driven by distance. Height 1.8 m, eyes at 1.7 m. The model faces +z; the group is turned by yaw+PI.
-   Draw calls: 5 skinned meshes + cloak + collar + blob shadow. */
+/* Skinned, lofted body on a 17 bone rig, animated procedurally. Two-bone IK legs, gait phase from gait.js. Eyes at 1.7 m, model faces +z. */
 import * as THREE from 'three';
 import { srgb } from '../materials.js';
 import { Parts, loft, blob, chain, sm } from './loft.js';

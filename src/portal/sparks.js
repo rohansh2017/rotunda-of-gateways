@@ -2,10 +2,7 @@ import * as THREE from 'three';
 import { mulberry } from '../util.js';
 import { GLSL_OUTPUT } from '../materials.js';
 
-/* Sling-ring sparks: streaks are flung off the rim along the tangent (the direction the ring spins), fall with
-   gravity and bounce once on the floor (y=0 of the gate). Everything is computed in the vertex shader from the
-   time and a per-instance seed, so 700 streaks cost one draw call and no CPU work. Each streak is a quad stretched
-   along its velocity, white-gold at birth, orange, then the realm's accent as it cools. */
+/* Sling-ring sparks: all motion is computed in the vertex shader from time and a per-instance seed. */
 const VS = `attribute vec4 aSeed;uniform float uTime,uBurst,uSize,uTint,uOutN;uniform sampler2D uOutline;uniform vec3 uAccent;
 varying vec2 vQ;varying vec3 vCol;
 float h(float x){return fract(sin(x*127.1+311.7)*43758.5453);}

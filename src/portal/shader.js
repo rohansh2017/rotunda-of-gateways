@@ -1,12 +1,6 @@
 import { GLSL_SRGB_TO_LINEAR, GLSL_OUTPUT } from '../materials.js';
 
-/* The portal surface. It is a window: for every pixel we cast the camera ray through that point of the opening
-   and look it up in a cube map that was captured from the REAL destination scene (see capture.js).
-   Because the lookup uses the camera position in the gate's own space, moving sideways or closer shifts what you
-   see (parallax) exactly like looking through a real window.
-   - Distortion lives at the rim only: a lens bulge + flowing noise bend the ray near the edge, the centre is calm.
-   - The rim is a thin molten line of irregular width (noise), hot gold in the middle fading to the realm's accent.
-   - A realm change is a dial sweep: the new realm wipes across the opening, driven by dial.js. */
+/* The portal surface: a window onto a captured cube map or live view, with a lens and a molten rim at the edge. */
 export const PORTAL_VS = `varying vec2 vUv;varying vec3 vLocal;uniform float uCy;
 void main(){vUv=uv;vLocal=vec3(position.x,position.y+uCy,0.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
 
@@ -49,8 +43,7 @@ vec3 sampleCube(samplerCube cube,mat3 rot,float mult,vec3 rd,vec3 inward,float c
   vec3 d=viewDir(rd);
   vec3 dr=viewDir(normalize(rd+inward*ca)),db=viewDir(normalize(rd-inward*ca)); /* chromatic split at the rim */
   vec3 c=vec3(textureCube(cube,rot*dr).r,textureCube(cube,rot*d).g,textureCube(cube,rot*db).b)*mult;
-  /* the captured HDR can hold values of 20+ (lamps, speculars). Roll the brightest channel off to a ceiling of 0.75 so a bright
-     view cannot clip or bloom into a white slab in the rotunda. The whole colour is scaled, so a hot pink stays pink. */
+  /* captured HDR can reach 20+: roll the brightest channel off, scaling the whole colour so hue is kept */
   float m=max(c.r,max(c.g,c.b)),m2=min(m,.4)+.35*(1.-exp(-max(m-.4,0.)/.35));
   return c*(m2/max(m,1e-4));
 }
@@ -88,8 +81,7 @@ void main(){
     else b=srgbToLinear(texture2D(uTexB,clamp(vUv,.001,.999)).rgb)*.8;
   }
   }
-  /* dial switch: a full-surface crossfade (both realms are live), eased by the dial; a very soft slow drift keeps the fade from being flat.
-     No edge, no glow. At rest the fade is exactly 0 or 1. */
+  /* dial switch: crossfade of both live realms with a slow noise drift; exactly 0 or 1 at rest */
   float inB=uMix<.001?0.:uMix>.999?1.:clamp(uMix+(fbm(vLocal.xy*1.3+t*.15)-.5)*.16*sin(3.14159*uMix),0.,1.);
   float band=0.;
   vec3 col=mix(a,b,inB);

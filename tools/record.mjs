@@ -83,7 +83,7 @@ const SEGMENTS = [
       await c.place(210, 3.2); await c.face(c.yaw0 + 0.1, 0.02, 4);   // Ring of Sparks: sparks + portal fill the frame
       await c.place(330, 3.4); await c.face(c.yaw0 - 0.1, 0.12, 4);   // Runed Lintel: rune band and portal
     } },
-  { id: 'outro', secs: 4, caption: ['three.js r128 · Blender 5.1', '<span style="text-transform:none">Live demo: claude.ai/artifact/EGchN9THVw5VQ3Z4Af9aW7</span><br>Sri Ashitha Gadamsetty · Rohan Sharma'],
+  { id: 'outro', secs: 4, caption: ['three.js r128 · Blender 5.1', '<span style="text-transform:none">Live demo: rohansh2017.github.io/rotunda-of-gateways/</span><br>Sri Ashitha Gadamsetty · Rohan Sharma'],
     async run(c) { await c.key('o'); await c.idle(0.8); await c.key('f'); await c.idle(2.6); await c.key('f'); } },
 ];
 

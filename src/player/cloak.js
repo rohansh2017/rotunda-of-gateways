@@ -1,10 +1,4 @@
-/* The Cloak of Levitation: a small verlet cloth (15 x 13 particles).
-   - the top row is pinned to the shoulders (follows the chest bone), the rest is pulled softly towards its draped
-     rest shape, so it always hangs well but swings and lags because the target moves with the body;
-   - air resistance pushes the sheet along its normal against the motion, and the sides flare out with speed;
-   - distance constraints keep the cloth from stretching;
-   - capsules around the legs, arms and torso push particles out, so the cloak never passes through the body.
-   Fixed 1/60 s steps keep it independent of the frame rate. The mesh lives in world space. */
+/* Verlet cloth cloak (15 x 13 particles): top row pinned to the shoulders, soft pull to a rest shape, capsule collisions, fixed 1/60 s steps. */
 import * as THREE from 'three';
 import { lin } from '../materials.js';
 const COLS=15,ROWS=13,N=COLS*ROWS,STEP=1/60;

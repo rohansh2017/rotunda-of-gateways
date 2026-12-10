@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { TAU, mulberry, canvasTex } from '../util.js';
 
 /* ---------- realm catalogue and painted previews (shown inside the doors) ---------- */

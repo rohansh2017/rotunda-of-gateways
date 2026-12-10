@@ -32,7 +32,7 @@ export const plaster = surface(512, (u, v) => {
   return [150 * k, 112 * k, 84 * k, n * .6 + f * .2];
 });
 export const walnut = surface(512, (u, v) => {
-  /* straight, subtle grain: noise stretched along the board (fine across, slow along), at a quarter of the old contrast */
+  /* straight, subtle grain: noise stretched along the board (fine across, slow along) */
   const g = fbm(u * 70, v * 2, 70, 3, 2), k = .82 + .2 * g + .05 * fbm(u * 12, v * 1, 12, 4, 2);
   return [92 * k, 52 * k, 30 * k, g * .5];
 });

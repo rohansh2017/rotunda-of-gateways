@@ -1,7 +1,6 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-/* Blender-made glTF models. The glob (instead of one import per file) keeps the app working if src/models is missing:
-   no files -> empty map -> every user of instance() falls back to its procedural geometry. */
+/* glTF models via glob so the app still runs without src/models (instance() then returns null). */
 const URLS = import.meta.glob('./models/*.glb', { query: '?url', import: 'default', eager: true });
 const models = {};
 

@@ -90,7 +90,7 @@ export default function build() {
       pivot.position.set(Math.cos(a) * pr, py, Math.sin(a) * pr); pivot.rotation.y = -a + Math.PI / 2; /* local +z faces the centre */
       const lean = new THREE.Group(); lean.rotation.x = th; pivot.add(lean);
       const s = new THREE.Mesh(geo, walls[Math.floor(r() * 3)]), c = new THREE.Mesh(cap, trim);
-      /* every block gets its own height, depth and width: tall towers and low blocks instead of one cylinder of windows */
+      /* every block gets its own height, depth and width: tall towers and low blocks */
       const sy = .6 + r() * .5, sz = .7 + r() * 1.1, sx = .55 + r() * .4;
       s.scale.set(sx, sy, sz); c.scale.set(sx, 1, 1); c.position.y = H * (sy - 1);
       lean.add(s, c); ring.add(pivot);

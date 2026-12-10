@@ -17,7 +17,6 @@ const onWall = (deg, r) => new THREE.Vector3(Math.cos(toRad(deg)) * r, 0, Math.s
 const brass = new THREE.MeshStandardMaterial({ color: srgb(0xb8893a), metalness: .85, roughness: .35 });
 const darkWood = new THREE.MeshStandardMaterial({ color: srgb(0x1a0e09), roughness: .95, metalness: 0 });
 const std = o => new THREE.MeshStandardMaterial(o);
-const add = (hex, k) => ({ color: hdr(hex, k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 const M = {
   brass, darkWood,
   plaster: std({ map: plaster.map, bumpMap: plaster.bump, bumpScale: .04, roughness: .92, vertexColors: true }),

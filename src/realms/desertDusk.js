@@ -120,7 +120,7 @@ export default function build() {
     place(bx(.55, 1.2, .8), 0, -.2, 2, 0, .3), place(bx(2.2, .3, .6), 0, .75, 1.7), place(bx(1.2, .28, .5), 0, -.95, 1.7), place(bx(3, 1.4, 2), 0, -2.6, 0));
   head.forEach(gg => gg.applyMatrix4(hm));
   solid(head);
-  colliders.push({ x: -24, z: -14, r: 3 });                                          // outside the disc today; kept if bounds grow
+  colliders.push({ x: -24, z: -14, r: 3 });
 
   /* the path: paving strip from under the return ring (z=19) to the temple steps */
   const pt = pavingTex(); pt.repeat.set(1, 8.6);

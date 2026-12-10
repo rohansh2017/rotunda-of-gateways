@@ -4,11 +4,7 @@ import { getEnv, peekEnv } from '../realms/index.js';
 import { syncMode, reserveTarget } from './live.js';
 import { holdCaptures } from './capture.js';
 
-/* Everything a dial switch or a walk through a ring needs is made here, a task per frame, while the loading veil is up
-   (and again, in the background, after a quality change): realms are built, their shader programs are compiled for the exact
-   state the live views use (render target encoding, tone mapping mode, shadow casting, the avatar in the scene), their
-   geometry, textures and shadow maps are uploaded by one real render, and the spare render target of the crossfade is allocated.
-   So no frame of a switch builds, compiles or uploads anything. */
+/* Builds realms, compiles shaders and uploads buffers one task per frame behind the loading veil, so dial switches do no such work. */
 /* same format and sample count as the live views: the GPU driver builds its pipeline state per target format, too */
 const rt = new THREE.WebGLMultisampleRenderTarget(8, 8, { type: THREE.HalfFloatType, format: THREE.RGBAFormat });
 const cam = new THREE.PerspectiveCamera(70, 1, .1, 900);

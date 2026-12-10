@@ -6,11 +6,7 @@ import { buildGate } from './portal.js';
 import { setDoorAnchor } from './portal/capture.js';
 import { placeDials } from './portal/dial.js';
 
-/* The gates stand DOOR_DIST from the centre, wall radius is R=9.6. The glb frames are up to 2.7 wide and 0.5 deep behind
-   the opening, so at 8.5 their back corners are 0.3 clear of the curved wall (check: sqrt((8.5+0.35)^2+2.7^2)=9.25).
-   frame = measured size of the glb frame in gate-local space: half = half width, front = how far it reaches into the
-   room. main.js uses it to keep the player out of the posts. Update both when a frame model changes.
-   Pilasters in rotunda.js stand 20 degrees either side of each door angle so they stay clear of the frames. */
+/* gates stand DOOR_DIST from the centre (wall radius 9.6); frame = size of the glb frame in gate space, used by main.js to keep the player out of the posts. */
 const DOOR_DIST=8.5;
 const DOOR_DEFS=[
   {name:'Ring of Sparks',shape:0,angle:210,frame:{half:2.7,front:.4}},

@@ -22,7 +22,7 @@ function wallAO(a, y) {
 }
 
 /* A wall as a grid of vertical strips. Strips inside a hole skip their middle quad, so the openings are really
-   cut out of the wall (the old flat window discs were swallowed by the curved wall). */
+   cut out of the wall. */
 function wallGrid(tb, y0, y1, holes, tile) {
   const cols = [];
   for (let i = 0; i <= 720; i++) cols.push({ a: i * .5, ord: -1 });
@@ -154,8 +154,7 @@ const cof = (u, t) => {
   const cu = (u * DOME.cols) % 1, inRow = t > .07 && t < .93, rv = (t - .07) / .86 * DOME.rows, cv = rv % 1;
   return { cu, cv, inRow, s: inRow ? smooth(0, .14, cu) * smooth(0, .14, 1 - cu) * smooth(0, .12, cv) * smooth(0, .12, 1 - cv) : 0 };
 };
-/* the Blender-made dome (blender/make_dome.py: real coffer mouldings, stone/gilt/painted/brass materials, baked AO,
-   oculus rings): its meshes go through the same Batch as the rest of the room. null -> procedural dome below. */
+/* the Blender dome (blender/make_dome.py), batched with the rest of the room; returns false if the model is missing */
 function addModelDome(arch) {
   const m = instance('dome'); if (!m) return false;
   m.updateMatrixWorld(true);

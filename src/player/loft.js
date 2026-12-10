@@ -1,8 +1,4 @@
-/* Lofting: smooth skinned bodies from a few elliptical rings, instead of boxes.
-   A "ring" is {y, rx, rz, cx, cz, gap}: an ellipse at height y (radii rx along x and rz along z, centred at cx,cz).
-   Rings are Catmull-Rom interpolated (smooth silhouette), joined into a tube with shared vertices (smooth normals),
-   and every vertex gets bone weights from a function, so joints bend like skin and not like hinged blocks.
-   Rings with zero radius close the tube with one pole vertex (a rounded cap). `gap` leaves a wedge open (hair, collar). */
+/* Lofting: skinned bodies from elliptical rings {y, rx, rz, cx, cz, gap}, Catmull-Rom interpolated, with bone weights from a function. */
 import * as THREE from 'three';
 
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};

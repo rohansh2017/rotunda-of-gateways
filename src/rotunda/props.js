@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 
-/* Live props: the grimoire's page texture and the spinning armillary rings.
-   details.js addProps() hands us the two meshes it must not merge (adoptProp); everything else stays batched. */
+/* Live props: the grimoire's page texture and the spinning armillary rings (adopted from details.js addProps). */
 export const propsGroup = new THREE.Group();
 const pending = []; // attached on the first update: addProps is still traversing the parent when it calls adoptProp
 let rings = null, spin = 0, lastT = null, hintEl = null;

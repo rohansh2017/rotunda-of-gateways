@@ -1,8 +1,8 @@
 # Asset standard and redesign plan
 
-Why: the room mixes assets of very different resolution and finish (512 px tiled canvas plaster next to a 3072 px unique floor, vertex-coloured dome, hand-built flat-shaded realms, Blender glTF props with baked AO). The eye reads the seams between those finishes as "iffy". This document audits what exists, sets one standard, and phases the move to Blender-made glTF.
+Why: the room mixes assets of very different resolution and finish (512 px tiled canvas plaster next to a 3072 px unique floor, vertex-coloured dome, hand-built flat-shaded realms, Blender glTF props with baked AO). The eye reads the seams between those finishes as "iffy". This document reviews what exists, sets one standard, and phases the move to Blender-made glTF.
 
-## 1. Audit
+## 1. Current state
 
 Texel density below is pixels per metre at the surface as shown. Rotunda wall radius 9.6 m, height 8 m.
 

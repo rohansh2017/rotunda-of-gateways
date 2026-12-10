@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const mergeBufferGeometries = g => BufferGeometryUtils.mergeBufferGeometries(g);
 
-/* Geometry helpers for the rotunda. Everything architectural is authored FLAT (x right, y up, z toward the room)
-   and bent onto the wall cylinder with wrap(), then merged per material so the whole room costs few draw calls. */
+/* Geometry helpers: parts are authored flat (x right, y up, z toward the room), bent onto the wall with wrap(), merged per material. */
 export const WALL_R = 9.6;
 export const D2R = Math.PI / 180;
 export const pol = (deg, r, y) => [Math.cos(deg * D2R) * r, y, Math.sin(deg * D2R) * r];

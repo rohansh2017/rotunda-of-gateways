@@ -1,4 +1,4 @@
-// Shared by the tools/*.mjs scripts: launches the system browser with the GPU on, on macOS (Chrome, Metal) and Windows (Edge, D3D11).
+// Launches the system browser with the GPU on: Chrome/Metal on macOS, Edge/D3D11 on Windows.
 import { chromium } from 'playwright-core';
 
 export function launchBrowser(extraArgs = []) {

@@ -72,7 +72,7 @@ export default function build() {
   const g = new THREE.Group(), r = mulberry(63), colliders = [];
   g.add(skyDome([[0, '#f2fbff'], [.3, '#8fcdf0'], [.5, '#2a5f8a'], [1, '#0a2238']]));
 
-  /* walls: BackSide, so we see the inside; the outer faces are what the sun's shadow map sees */
+  /* walls: BackSide, so the outer faces are what the sun's shadow map sees */
   const wall = new THREE.Mesh(wallGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .05, side: THREE.BackSide }));
   wall.castShadow = wall.receiveShadow = true; g.add(wall);
 

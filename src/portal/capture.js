@@ -4,13 +4,8 @@ import { REALMS, setPreviewImage } from '../realms/catalog.js';
 import { POSTER_FS } from './shader.js';
 import { SHARED, syncMode } from './live.js';
 
-/* Captures the REAL destination scenes into small cube maps, one face per ~10 ms so nothing stalls:
-   - realm view i: cube rendered at the realm's spawn point, so the window shows what you see on arrival
-   - rotunda view d: cube rendered just inside door d, shown by that realm's return ring
-   The portal meshes call pump() from onBeforeRender (that is where the renderer is available; main.js is untouched).
-   Nested renderer.render calls are the same trick three's Reflector uses. A capture never recurses: portals skip
-   their own onBeforeRender while capturing, and no portal in a scene samples the cube being written.
-   realms/index.js is loaded lazily with import() to avoid an import cycle (index.js -> portal.js -> here). */
+/* Captures the destination scenes into small cube maps, one face per ~10 ms. Called from the portal meshes' onBeforeRender.
+   realms/index.js is imported lazily to avoid an import cycle. */
 const SIZE = 256, views = {}, anchors = [];
 let getEnv = null, peekEnv = null, busy = false, lastPump = 0, turbo = true, held = false;
 import('../realms/index.js').then(m => { getEnv = m.getEnv; peekEnv = m.peekEnv; });

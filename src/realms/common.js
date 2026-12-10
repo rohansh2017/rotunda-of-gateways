@@ -1,25 +1,14 @@
-/* ===================== REALM HOOKS (read by src/realms/index.js getEnv() and src/main.js) =====================
-   A realm file default-exports build() and returns an object. Fields:
-
-   group        THREE.Group with everything of the realm (required)
-   bg, fog      sRGB hex numbers: bg = background colour, fog = {color, density} (FogExp2). index.js converts them
-                to linear once, so write them exactly as you would pick them in a colour picker. (required)
-   spawn        {x, z, yaw}; gateZ = z of the way back; bounds (radius) or clamp(pos) limit the walkable area (required)
-   update(t,dt) per-frame animation
-   look         optional mood for the post-processing: {exposure, bloom:{strength,radius,threshold}, vignette, tint:[r,g,b]}
-                every field optional, defaults in src/render.js DEFAULT_LOOK. A pixel blooms when its brightest
-                channel, after exposure, is above bloom.threshold: only make emitters that bright (see hdr() in materials.js).
-   colliders    optional [{x,z,r}] circles the player cannot enter (pillars, trees, a hero statue)
-   sun          optional THREE.DirectionalLight (or SpotLight) that casts the realm's shadows. main.js turns its
-                castShadow on at High and off at Low; for a DirectionalLight, index.js also sets a 2048 map and a shadow
-                frustum of +-shadowRadius (default 30) around the origin. Meshes still need castShadow/receiveShadow.
-   shadowRadius optional number, see above
-   envIntensity optional number (default 0.4): envMapIntensity given to every MeshStandardMaterial of the realm.
-                The environment map itself is generated from the realm's sky domes (skyDome() in sky.js).
-                Materials flagged material.userData.keepEnv = true keep their own envMapIntensity.
-
-   Colours: see materials.js. Every code-made Color goes through srgb()/hdr(); vertex colours through lin().
-   Shaders: write linear to gl_FragColor and end main() with GLSL_OUTPUT. */
+/* Hooks a realm build() may return (see index.js getEnv() and main.js):
+   group (required)  all meshes of the realm
+   bg, fog           sRGB hex background; fog = {color, density}; both required
+   spawn, gateZ      {x, z, yaw}; z of the way back; both required
+   bounds | clamp    walkable radius, or clamp(pos); one is required
+   update(t, dt)     per-frame animation
+   look              post-processing mood {exposure, bloom, vignette, tint}; defaults in render.js
+   colliders         [{x, z, r}] circles the player cannot enter
+   sun, shadowRadius light that casts shadows; shadow frustum half-size (default 30)
+   envIntensity      envMapIntensity for the realm's standard materials (default 0.4)
+   Colours go through srgb()/hdr()/lin() (materials.js); shaders end main() with GLSL_OUTPUT. */
 import * as THREE from 'three';
 import { TAU, clamp, fbm, spriteTex } from '../util.js';
 

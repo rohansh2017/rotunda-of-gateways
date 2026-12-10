@@ -1,9 +1,6 @@
 import * as THREE from 'three';
 
-/* Live portal views. A virtual camera (the player's camera carried through the pair of gates) renders the destination scene
-   into a per-gate render target; the portal shader samples it in screen space. Walking through the gate swaps the scene and
-   applies the same transform to the player (main.js cross()), so the picture before and after the switch is the same.
-   While a virtual view renders, SHARED.uSkip is 1: every portal falls back to its cube map, so there is no recursion. */
+/* Live portal views: a virtual camera renders the destination into a per-gate target that the portal shader samples. SHARED.uSkip stops recursion. */
 const { Matrix4: M, Vector3: V, Quaternion: Q } = THREE;
 export const SHARED = { uRes: { value: new THREE.Vector2(1, 1) }, uSkip: { value: 0 }, uCap: { value: 1e4 } }; /* uCap: ceiling for the live view's brightest channel (main.js: keeps the rotunda under the realm's bloom threshold) */
 const vcam = new THREE.PerspectiveCamera(), fr = new THREE.Frustum(), pl = new THREE.Plane(), c4 = new THREE.Vector4(), q4 = new THREE.Vector4();

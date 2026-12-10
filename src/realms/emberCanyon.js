@@ -106,7 +106,7 @@ export default function build() {
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(220, 160), new THREE.MeshBasicMaterial({ map: spriteTex, color: srgb(0xff6a20).multiplyScalar(.9), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   halo.position.set(0, 70, -215); g.add(halo);
 
-  g.add(new THREE.HemisphereLight(srgb(0x8a6050), srgb(0x5a2410), 1.1) /* warm bounce: the walls to the sides were nearly black */);
+  g.add(new THREE.HemisphereLight(srgb(0x8a6050), srgb(0x5a2410), 1.1) /* warm bounce for the dark side walls */);
   [0, -30, -62].forEach((z, i) => { const l = new THREE.PointLight(srgb(0xff7a2a), 3.2, 48, 1.3); l.position.set(0, 2.5, z); g.add(l); light.push([l, i]); });
   const sun = new THREE.DirectionalLight(srgb(0xff9a60), .8); sun.position.set(-12, 28, 14); g.add(sun);
   const em = drift(500, { sx: 20, h: 30, sz: 150, y0: 0, vy: 2.2, sway: .6, size: .14, color: srgb(0xff8a3a), add: true }); em.points.position.z = -60; g.add(em.points);

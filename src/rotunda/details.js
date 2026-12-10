@@ -136,7 +136,7 @@ export function addProps(batch, castBatch, shadows, colliders) {
   return place('prop_pedestal', 0, 0, 0, true, [1.45, 1.45, 1.1]);
 }
 
-/* oculus light shaft: stacked additive cones (window shafts removed: the room gets a soft ambient fill instead). Colour fades to black
+/* oculus light shaft: stacked additive cones Colour fades to black
    (additive blending) toward the far end, so the edges and the foot dissolve instead of ending in a line. */
 export function shaftMesh(mat) {
   const parts = [];

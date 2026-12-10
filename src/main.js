@@ -138,10 +138,9 @@ function travel(kind,arg){
   state.busy=true;auto=null;
   try{if(kind==='env')enterRealm(arg,doors[arg].realmIndex());else leaveRealm();}catch(err){console.error(err);}finally{state.busy=false;}
 }
-/* seam: walking through a gate. The scene switches and the player is carried through the same transform the live view used,
-   so nothing jumps and nothing fades. The switch happens NEAR in front of the plane, so the camera never sees past it. */
+/* the scene switches just in front of the gate plane so the camera never sees past it */
 const NEAR=.2,Y=new V3(0,1,0);
-let hid=null; /* arrival gate, hidden whole (as it was in the live view) until the camera is in front of it */
+let hid=null; /* arrival gate, hidden until the camera is in front of it */
 const showGate=(g,v)=>g.group.children.forEach(c=>{if(c!==g.light)c.visible=v;});
 const locOf=(g,v)=>g.group.worldToLocal(tmp.copy(v)).multiplyScalar(g.group.scale.x); /* v in gate space, metres */
 function cross(a,b){
@@ -254,8 +253,7 @@ function updateMotion(dt){
 
 /* main loop */
 const clock=new THREE.Clock();let frame=0;
-/* test hooks: dbg.fixedDt runs the simulation with a fixed step, dbg.hold+dbg.steps advance it frame by frame,
-   dbg.cam(camera) may override the camera, dbg.onFrame() is called after the avatar update */
+/* test hooks used by tools/*.mjs */
 const dbg={fixedDt:0,hold:false,steps:0,cam:null,onFrame:null};let simT=0;
 function tick(){
   requestAnimationFrame(tick);
@@ -280,8 +278,7 @@ function tick(){
     state.env.update(t,dt);state.env.gate.update(t,dt,.4);
   }
   renderer.getDrawingBufferSize(SHARED.uRes.value);camera.updateMatrixWorld();
-  /* Grade: near a gate the whole frame is graded with the destination's look (exposure, bloom, vignette, tint), blended in over the
-     last 1.6 m, so at the crossing the live view and the real scene are graded identically and nothing jumps. */
+  /* near a gate, blend the frame grade towards the destination look over the last 1.6 m so the crossing does not jump */
   const srcLook=state.loc==='rotunda'?rotundaLook:state.env&&state.env.look;
   let toLook=null,kk=0;
   const near=(g,look)=>{
@@ -316,8 +313,7 @@ function tick(){
   }else warm.step(6);
   if(!fpsEl.hidden){fpsT+=dt;fpsN++;if(fpsT>=1){fpsEl.textContent=(fpsN/fpsT).toFixed(0)+' fps\n'+renderer.info.render.calls+' draws';fpsT=fpsN=0;}}
 }
-/* Rehearsal behind the veil: face each door and turn its dial a full cycle through the real input path, so the first real
-   turn finds every render target, pipeline state and code path already used. The player pose is restored afterwards. */
+/* behind the veil, turn every dial once so the first real turn has nothing left to compile or allocate */
 const reh={door:0,turn:0,f:0,saved:null,sw:false,done:false};
 function rehearse(){
   if(reh.done)return;

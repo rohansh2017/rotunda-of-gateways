@@ -1,21 +1,9 @@
 import * as THREE from 'three';
 
-/* Rendering pipeline: createPipeline(renderer) -> { render(scene, camera, look, dt), setSize(w, h), setQuality(low) }
-
-   HIGH quality  scene -> HDR target (half float, 4x MSAA, linear, NO tone mapping)
-                 -> bright pass -> 5 blurred mips -> final pass: scene + bloom -> exposure -> ACES -> grade
-                 -> sRGB -> dither -> canvas
-   LOW quality   scene -> canvas directly, three does ACES + sRGB itself (renderer.toneMapping / outputEncoding)
-
-   Why this shape (r128 specifics):
-   - r128 tone maps every program even when it renders into a render target, so the scene pass must run
-     with renderer.toneMapping = NoToneMapping, or the image would be tone mapped twice.
-   - A render target uses the encoding of its texture (Linear by default), so no sRGB is applied there either.
-   - The final pass applies ACES + sRGB exactly once. It uses three's own ACES chunk, so both paths match.
-   - r128 does not recompile a material when renderer.toneMapping changes, so render() flags the materials
-     of a scene (needsUpdate) the first time it is drawn in a new mode.
-   - UnrealBloomPass (r128) bloom targets are 8-bit and it blends alpha badly, so the bloom below is our own,
-     in half-float, and every sample is NaN-guarded (a single NaN pixel would smear into a black square). */
+/* createPipeline(renderer) -> { render(scene, camera, look, dt), setSize(w, h), setQuality(low) }
+   High quality: HDR target, own bloom, then one final pass with ACES + sRGB + grade + dither.
+   Low quality: render straight to the canvas with three's own tone mapping.
+   r128 tone maps even inside render targets, so the HDR scene pass runs with NoToneMapping. */
 
 /* look = per-scene mood. Every field is optional; withLook() fills the gaps from DEFAULT_LOOK. */
 const DEFAULT_LOOK = {

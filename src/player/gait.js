@@ -1,6 +1,4 @@
-/* Pure gait model (no three.js). The stride phase is driven by DISTANCE walked, never by time, so it is
-   independent of frame rate and feet match the ground speed. Exponential smoothing and fixed sub-steps keep every
-   output dt-independent. Outputs are small camera offsets (first person) and blend values (avatar). */
+/* Pure gait model (no three.js). Stride phase follows distance walked, not time. */
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const damp=(cur,target,k,dt)=>target+(cur-target)*Math.exp(-k*dt); /* frame-rate independent ease */
