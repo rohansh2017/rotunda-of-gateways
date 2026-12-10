@@ -182,7 +182,10 @@ function pushOut(p,list){for(const c of list){const dx=p.x-c.x,dz=p.z-c.z,d=Math
 function move(dt){
   if(state.busy)return;
   if(auto){
-    const target=auto.gate.group.localToWorld(new V3(0,1.7,-.6));
+    const ag=auto.gate.group,al=ag.worldToLocal(tmp.copy(player.pos));
+    if(auto.back===undefined)auto.back=state.loc==='env'&&al.z<-.3; /* started behind the ring: walk round it to the front first */
+    if(auto.back&&al.z>1.4)auto.back=false;
+    const sx=al.x<0?-1:1,target=ag.localToWorld(auto.back?new V3(sx*3.4,1.7,Math.abs(al.x)<3.3?al.z:1.5):new V3(0,1.7,-.6));
     const px=player.pos.x,pz=player.pos.z;let dx=target.x-px,dz=target.z-pz;
     /* skip the central pedestal: if the straight line passes within 1.4 of the origin, aim at a tangent waypoint first */
     const sl=dx*dx+dz*dz,tt=sl?clamp(-(px*dx+pz*dz)/sl,0,1):0;
@@ -222,6 +225,9 @@ function move(dt){
     const e=state.env;
     if(e.clamp)e.clamp(ci);else{const r=Math.hypot(ci.x,ci.z);if(r>e.bounds){ci.x*=e.bounds/r;ci.z*=e.bounds/r;}}
     pushOut(ci,e.colliders);
+    /* the return ring is solid from behind: once behind it (z<-.4) stay there (cover at -.28, just clear of the 0.1 near plane); the arrival band (z -.28..0) is left alone */
+    const g=e.gate.group,pl=g.worldToLocal(tmp.copy(lastPos)),l=g.worldToLocal(new V3().copy(ci));
+    if(pl.z<-.39&&l.z>-.4&&Math.abs(l.x)<e.gate.halfW+.8){l.z=-.4;g.localToWorld(l);ci.x=l.x;ci.z=l.z;}
   }
 }
 function checkGates(){
