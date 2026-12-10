@@ -82,17 +82,17 @@ export function buildEye(M) {
   const eye = new THREE.Group(), rings = [];
   const outer = new THREE.Shape(); outer.moveTo(-.42, 0); outer.quadraticCurveTo(0, .5, .42, 0); outer.quadraticCurveTo(0, -.5, -.42, 0);
   const hole = new THREE.Path(); hole.moveTo(-.33, 0); hole.quadraticCurveTo(0, .34, .33, 0); hole.quadraticCurveTo(0, -.34, -.33, 0); outer.holes.push(hole);
-  const housing = new THREE.Mesh(new THREE.ExtrudeGeometry(outer, { depth: .07, bevelEnabled: true, bevelThickness: .02, bevelSize: .018, bevelSegments: 2, curveSegments: 20 }), M.brass);
-  housing.position.z = -.03; eye.add(housing);
-  const socket = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(hole.getPoints(16))), M.socket); socket.position.z = -.005; eye.add(socket);
-  const gem = new THREE.Mesh(new THREE.SphereGeometry(.13, 22, 16), M.gem); gem.scale.z = .75; gem.position.z = .03; eye.add(gem);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), M.core); core.position.z = .1; eye.add(core);
+  const housing = new THREE.Mesh(new THREE.ExtrudeGeometry(outer, { depth: .07, bevelEnabled: true, bevelThickness: .02, bevelSize: .018, bevelSegments: 2, curveSegments: 20 }), M.eyeRing);
+  housing.position.z = -.035; /* extrude+bevel span -.02..+.09, centred on z=0 */ eye.add(housing);
+  const gem = new THREE.Mesh(new THREE.SphereGeometry(.13, 22, 16), M.gem); gem.scale.z = .75; eye.add(gem);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), M.core); core.position.z = .1; const core2 = core.clone(); core2.position.z = -.1; eye.add(core, core2);
   [.17, .215, .255].forEach((r, i) => {
     const parts = [new THREE.TorusGeometry(r, .007 + i * .002, 6, 48)];
     for (let k = 0; k < 18 + i * 6; k++) { const b = new THREE.BoxGeometry(.008, .026, .012), a = k / (18 + i * 6) * Math.PI * 2; b.translate(0, r, 0); b.rotateZ(a); parts.push(b); }
         const m = new THREE.Mesh(mergeBufferGeometries(parts.map(g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; })), M.eyeRing); m.position.z = .045 + i * .008; eye.add(m); rings.push(m);
+    const back = m.clone(); back.position.z = -2 * m.position.z; back.rotation.y = Math.PI; m.add(back); /* mirror copy turns with its parent, so the back reads as the front's mirror image */
   });
-  [-1, 1].forEach(s => { const c = new THREE.Mesh(new THREE.ConeGeometry(.045, .3, 8), M.brass); c.rotation.z = -s * Math.PI / 2; c.position.x = s * .56; eye.add(c); });
+  [-1, 1].forEach(s => { const c = new THREE.Mesh(new THREE.ConeGeometry(.045, .3, 8), M.eyeRing); c.rotation.z = -s * Math.PI / 2; c.position.x = s * .56; eye.add(c); });
   eye.userData = { gem, rings, core };
   return eye;
 }

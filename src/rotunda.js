@@ -33,7 +33,6 @@ const M = {
   oculus: new THREE.MeshBasicMaterial({ color: hdr(0xdbe8ff, 2.2) }),
   flameA: new THREE.MeshBasicMaterial({ color: hdr(0xffc070, 3) }),
   flameB: new THREE.MeshBasicMaterial({ color: hdr(0xffc070, 3) }),
-  socket: new THREE.MeshBasicMaterial({ color: srgb(0x0b0806) }),
   gem: new THREE.MeshBasicMaterial({ color: hdr(0x2fe08a, .8) }), /* unlit: no specular/env, so it looks the same from every angle */
   core: new THREE.MeshBasicMaterial({ color: hdr(0xbfffe0, 1.5) }),
   glow: new THREE.MeshBasicMaterial({ map: spriteTex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),

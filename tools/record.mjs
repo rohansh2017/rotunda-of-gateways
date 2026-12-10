@@ -123,10 +123,11 @@ const c = {
   key: async k => { await page.keyboard.press(k); },
   go: (fn, a) => page.evaluate(fn, a),
   look: async (dx, dy, s) => { // pointermove deltas steer the camera; ease so the pan starts and stops softly
-    const k = Math.max(1, Math.round(s * Q * FPS)), cx = W / 2, cy = H / 2, sm = x => x * x * (3 - 2 * x);
-    await page.mouse.move(cx, cy); await page.mouse.down();
-    for (let i = 1; i <= k; i++) { await page.mouse.move(cx + dx * sm(i / k), cy + dy * sm(i / k)); await frame(); }
-    await page.mouse.up();
+    const k = Math.max(1, Math.round(s * Q * FPS)), sm = x => x * x * (3 - 2 * x); let d0 = 0; // same as a mouse-look of dx,dy px (pointer lock cannot be driven headless)
+    for (let i = 1; i <= k; i++) {
+      const d = sm(i / k) - d0; d0 = sm(i / k);
+      await page.evaluate(([x, y]) => { const P = window.__rotunda.player; P.yaw -= x * .0042; P.pitch = Math.max(-1.4, Math.min(1.4, P.pitch - y * .0042)); }, [dx * d, dy * d]); await frame();
+    }
   },
   face: async (yaw, pitch, s) => { // set yaw/pitch directly (smoothstep from the current look direction)
     const [y0, p0] = await page.evaluate(() => [window.__rotunda.player.yaw, window.__rotunda.player.pitch]);

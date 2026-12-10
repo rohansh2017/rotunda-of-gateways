@@ -90,17 +90,17 @@ function pickDoor(cx,cy){
   return -1;
 }
 let drag=null;const ptr={x:0,y:0,has:false};
+const locked=()=>document.pointerLockElement===cv;
+const look=(dx,dy)=>{if(state.busy||auto)return;player.yaw-=dx*.0042;player.pitch=clamp(player.pitch-dy*.0042,-1.4,1.4);};
 cv.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(e.pointerType==='mouse'){if(e.button===0&&!veilUp&&!locked())cv.requestPointerLock();return;}
   cv.setPointerCapture(e.pointerId);
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),moved:0};cv.classList.add('drag');
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.classList.add('drag');
 });
 cv.addEventListener('pointermove',e=>{
-  ptr.x=e.clientX;ptr.y=e.clientY;ptr.has=true;
+  if(e.pointerType==='mouse'){if(locked())look(e.movementX,e.movementY);else{ptr.x=e.clientX;ptr.y=e.clientY;ptr.has=true;}return;}
   if(!drag||drag.id!==e.pointerId)return;
-  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
-  if(state.busy||auto)return;
-  player.yaw-=dx*.0042;player.pitch=clamp(player.pitch-dy*.0042,-1.4,1.4);
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;look(dx,dy);
 });
 cv.addEventListener('pointerup',e=>{
   if(!drag||drag.id!==e.pointerId)return;
@@ -108,6 +108,7 @@ cv.addEventListener('pointerup',e=>{
 });
 cv.addEventListener('pointercancel',()=>{drag=null;cv.classList.remove('drag');});
 cv.addEventListener('pointerleave',()=>{ptr.has=false;});
+document.addEventListener('pointerlockchange',()=>{$('#cross').hidden=!locked();});
 addEventListener('keydown',e=>{
   if(veilUp||e.metaKey||e.ctrlKey||e.altKey)return;
   const k=e.key.toLowerCase();
@@ -175,6 +176,10 @@ function cross(a,b){
   const T=xform(a,b,new THREE.Matrix4()),dy=Math.atan2(T.elements[8],T.elements[0]),y=player.pos.y;
   player.pos.applyMatrix4(T);player.pos.y=y;player.yaw+=dy;player.vel.applyAxisAngle(Y,dy);
   lastPos.applyMatrix4(T);lastPos.y=0;velSm.applyAxisAngle(Y,dy);gait.lookYaw+=dy;avatar.carry(T,dy);
+  /* backing through: the carried player would stand behind the arrival gate looking away from the room, so lift them to just in front of it */
+  const z=locOf(b,player.pos).z;
+  const n=b.group.getWorldDirection(tmp);
+  if(z<NEAR&&-Math.sin(player.yaw)*n.x-Math.cos(player.yaw)*n.z<=.5){tmp.multiplyScalar(NEAR-z);player.pos.add(tmp);lastPos.add(tmp);}
   hid=b;showGate(b,false);return locOf(b,player.pos).z;
 }
 function enterRealm(di,ri,seam){
@@ -293,7 +298,7 @@ function tick(){
   if(dbg.cam)dbg.cam(camera);
   if(state.env)state.env.followers.forEach(f=>f.position.copy(camera.position));
   if(state.loc==='rotunda'){
-    if(frame%3===0){hoverDoor=(ptr.has&&!drag)?pickDoor(ptr.x,ptr.y):-1;cv.classList.toggle('hot',hoverDoor>=0);}
+    if(frame%3===0){hoverDoor=locked()?pickDoor(cv.clientWidth/2+cv.getBoundingClientRect().left,cv.clientHeight/2+cv.getBoundingClientRect().top):(ptr.has&&!drag)?pickDoor(ptr.x,ptr.y):-1;cv.classList.toggle('hot',hoverDoor>=0);}
     updateRotunda(t);doors.forEach(d=>d.update(t,dt,hoverDoor===d.i));
   }else if(state.env){
     state.env.update(t,dt);state.env.gate.update(t,dt,.4);
@@ -362,3 +367,4 @@ function liftVeil(){
   if(veil){veil.classList.add('off');setTimeout(()=>veil.remove(),800);}
 }
 bindGame({player,state});setQuality(low);tick();
+if(new URLSearchParams(location.search).has('fast'))liftVeil(); /* tests: skip the loading veil and rehearsal */
