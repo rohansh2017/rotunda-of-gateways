@@ -14,3 +14,5 @@ docs/asset-standard.md
 docs/blender/
 src/player/gait.test.mjs
 blender/validate_glb.mjs
+blender/
+docs/

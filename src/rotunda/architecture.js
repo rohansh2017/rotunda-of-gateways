@@ -154,7 +154,7 @@ const cof = (u, t) => {
   const cu = (u * DOME.cols) % 1, inRow = t > .07 && t < .93, rv = (t - .07) / .86 * DOME.rows, cv = rv % 1;
   return { cu, cv, inRow, s: inRow ? smooth(0, .14, cu) * smooth(0, .14, 1 - cu) * smooth(0, .12, cv) * smooth(0, .12, 1 - cv) : 0 };
 };
-/* the Blender dome (blender/make_dome.py), batched with the rest of the room; returns false if the model is missing */
+/* the Blender dome, batched with the rest of the room; returns false if the model is missing */
 function addModelDome(arch) {
   const m = instance('dome'); if (!m) return false;
   m.updateMatrixWorld(true);

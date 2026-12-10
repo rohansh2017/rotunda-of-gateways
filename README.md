@@ -26,7 +26,7 @@ npm run build:single  # one self-contained dist-single/index.html
 
 - `boot.js` - preloads the glTF models, then loads `main.js`
 - `models.js` - GLTFLoader, `instance(name)` returns a clone or null
-- `models/*.glb` - Blender-made door frames and props (scripts in `blender/`)
+- `models/*.glb` - Blender-made door frames and props
 - `main.js` - camera, input, UI, loading veil, travel between scenes
 - `render.js` - render pipeline: HDR scene pass, bloom, tone mapping
 - `materials.js` - colour helpers (`srgb`, `hdr`) and GLSL output chunks
