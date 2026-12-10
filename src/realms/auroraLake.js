@@ -86,6 +86,8 @@ const plankTex = canvasTex(256, 256, (g, w, h) => {
 const deck = (w, l, x, z) => { const g = new THREE.BoxGeometry(w, .3, l); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 2.4, uv.getY(i) * l / 2.4); g.translate(x, -.15, z); return g; };
 const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n), box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 
+const PZ = -28;
+
 function dockParts() {
   const wood = [], glow = [], posts = [], lamps = [];
   const W = (g, hex, pos, rot, sc) => wood.push(part(g, hex, pos, rot, sc));
@@ -94,15 +96,14 @@ function dockParts() {
     const lx = x + (x > 0 ? -.4 : .4); glow.push(part(box(.26, .36, .26), 0xffb060, [lx, 2.25, z])); W(box(.34, .05, .34), 0x1a100a, [lx, 2.46, z]); W(box(.3, .04, .3), 0x1a100a, [lx, 2.04, z]);
     lamps.push([lx, 2.25, z]);
   };
-  for (let z = -3; z >= -22; z -= 2.5) for (const s of [-1, 1]) {
+  for (let z = -3; z >= PZ + 6; z -= 2.5) for (const s of [-1, 1]) {
     W(cyl(.13, .16, 3.4), 0x2a1a10, [s * 1.3, -.2, z]); W(cyl(.07, .07, 1.0), 0x3a2618, [s * 1.3, .5, z]);
   }
-  for (const s of [-1, 1]) { W(box(.09, .09, 19.5), 0x3a2618, [s * 1.3, 1.0, -12.5]); W(box(.06, .06, 19.5), 0x3a2618, [s * 1.3, .6, -12.5]); }
+  for (const s of [-1, 1]) { W(box(.09, .09, 22), 0x3a2618, [s * 1.3, 1.0, -14]); W(box(.06, .06, 22), 0x3a2618, [s * 1.3, .6, -14]); W(cyl(.13, .16, 3.4), 0x2a1a10, [s * 1.3, -.2, PZ + 3]); W(cyl(.07, .07, 1.0), 0x3a2618, [s * 1.3, .5, PZ + 3]); }
   for (let z = -2; z <= 9; z += 2.75) for (const s of [-1, 1]) { W(cyl(.13, .16, 3.4), 0x2a1a10, [s * 4.2, -.2, z]); W(cyl(.07, .07, 1.0), 0x3a2618, [s * 4.2, .5, z]); }
-  for (const s of [-1, 1]) { W(box(.09, .09, 11), 0x3a2618, [s * 4.2, 1.0, 3.5]); W(box(.09, .09, 11), 0x3a2618, [s * 4.2, .6, 3.5]); }
+  for (const s of [-1, 1]) { W(box(.09, .09, 12.1), 0x3a2618, [s * 4.2, 1.0, 3.05]); W(box(.09, .09, 12.1), 0x3a2618, [s * 4.2, .6, 3.05]); W(box(2.9, .09, .09), 0x3a2618, [s * 2.75, 1.0, -3]); W(box(2.9, .06, .06), 0x3a2618, [s * 2.75, .6, -3]); for (const x of [4.2, 2.75]) { W(cyl(.13, .16, 3.4), 0x2a1a10, [s * x, -.2, -3]); W(cyl(.07, .07, 1.0), 0x3a2618, [s * x, .5, -3]); } }
   W(box(8.4, .09, .09), 0x3a2618, [0, 1.0, 9.1]);
   [[-1.3, -5], [1.3, -10.5], [-1.3, -16], [1.3, -21], [-4.2, 2], [4.2, 2]].forEach(([x, z]) => lamp(x, z));
-  const PZ = -27;
   for (const x of [-3, 3]) for (const z of [-3, 3]) { W(cyl(.3, .3, .3), 0x4a3828, [x, .15, PZ + z]); W(cyl(.2, .22, 4.1), 0x5a2a1c, [x, 2.2, PZ + z]); }
   for (const s of [-3, 3]) { W(box(6.6, .3, .3), 0x4a2216, [0, 4.35, PZ + s]); W(box(.3, .3, 6.6), 0x4a2216, [s, 4.35, PZ]); W(box(5.6, .12, .12), 0x3a2618, [0, .95, PZ + s]); }
   for (const rf of [hipRoof(5.8, 4.5, 1.05, 1.05, 0x3b5566), hipRoof(3.0, 6.0, 1, 1, 0x3b5566)]) { rf.translate(0, 0, PZ); wood.push(rf); }
@@ -134,14 +135,14 @@ export default function build() {
 
   const d = dockParts();
   const deckMat = new THREE.MeshStandardMaterial({ map: plankTex, roughness: .85 });
-  const deckMesh = new THREE.Mesh(merge([deck(9.4, 13, 0, 3.5), deck(2.8, 20, 0, -13), deck(8, 8, 0, -27)]), deckMat);
+  const deckMesh = new THREE.Mesh(merge([deck(9.4, 13, 0, 3.5), deck(2.8, 21, 0, -13.5), deck(8, 8, 0, PZ)]), deckMat);
   const woodMesh = new THREE.Mesh(d.wood, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }));
   const boatMesh = new THREE.Mesh(d.boat, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }));
   const glowMesh = new THREE.Mesh(d.glow, new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.4, 1.4, 1.4) }));
   [deckMesh, woodMesh, boatMesh].forEach(m => { m.castShadow = m.receiveShadow = true; });
   g.add(deckMesh, woodMesh, boatMesh, glowMesh);
   d.lamps.forEach(([x, , z]) => colliders.push({ x: x * 1.0, z, r: .25 }));
-  colliders.push({ x: 0, z: -29.4, r: 1 });
+  colliders.push({ x: 0, z: PZ - 2.4, r: 1 });
 
   const mirror = new THREE.Group(); mirror.scale.y = -1; mirror.position.y = 2 * WATER_Y;
   mirror.add(new THREE.Mesh(aboveWater(tg), landMat));
@@ -153,12 +154,12 @@ export default function build() {
   g.add(new THREE.HemisphereLight(srgb(0x3a5f8a), srgb(0x0a1420), .55));
   const moon = new THREE.DirectionalLight(srgb(0xaac8ff), .9); moon.position.copy(MOON).multiplyScalar(70); g.add(moon);
   const pl = (x, y, z, k, dist) => { const l = new THREE.PointLight(srgb(0xffb060), k, dist, 1.6); l.position.set(x, y, z); g.add(l); return l; };
-  const lights = [pl(0, 2.3, -6, 2.4, 14), pl(0, 2.3, -14, 2.4, 14), pl(0, 2.3, -21, 2.4, 14), pl(0, 3.2, -27, 2.4, 14)];
+  const lights = [pl(0, 2.3, -6, 2.4, 14), pl(0, 2.3, -14, 2.4, 14), pl(0, 2.3, -21, 2.4, 14), pl(0, 3.2, PZ, 2.4, 14)];
   const flies = drift(50, { sx: 24, h: 4, sz: 40, y0: .4, vy: .15, sway: 1.2, size: .16, color: srgb(0x9dffb8), add: true }); flies.points.position.z = -12; g.add(flies.points);
 
   return {
     group: g, fog: { color: 0x10263a, density: .0021 }, bg: 0x10263a, spawn: { x: 0, z: 3, yaw: 0 }, gateZ: 8.2, sun: moon, shadowRadius: 36, envIntensity: .35,
-    clamp: p => { p.z = clamp(p.z, -22, 9.3); const lim = p.z > -3 ? 4.0 : 1.1; p.x = clamp(p.x, -lim, lim); },
+    clamp: p => { p.z = clamp(p.z, PZ + 3.3, 9.3); if (Math.abs(p.x) > 1.1) p.z = Math.max(p.z, -2.8); const lim = p.z > -3 ? 4.0 : 1.1; p.x = clamp(p.x, -lim, lim); },
     colliders, look: { exposure: 1.1, bloom: { strength: .6, radius: .7, threshold: .85 }, vignette: .3 },
     update: (t, dt) => { T.value = t; flies.update(t, dt); lights.forEach((l, i) => { l.intensity = (i < 3 ? 2.4 : 2.4) * (.9 + .1 * Math.sin(t * 7 + i * 2)); }); }
   };

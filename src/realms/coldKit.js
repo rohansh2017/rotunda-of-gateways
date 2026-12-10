@@ -44,7 +44,7 @@ export function polarTerrain({ rMax, nT, nR, height, colorFn }) {
   }
   for (let k = 0; k < nR; k++) for (let j = 0; j < nT; j++) {
     const a = k * nT + j, b = k * nT + (j + 1) % nT, c = a + nT, d = b + nT;
-    idx.push(a, c, b, b, c, d);
+    idx.push(a, b, c, b, d, c);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));

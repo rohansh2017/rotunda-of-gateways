@@ -155,9 +155,6 @@ export default function build() {
   const orb = new THREE.Mesh(new THREE.SphereGeometry(.5, 32, 24), new THREE.MeshBasicMaterial({ color: hdr(0xffd890, 2.4) })); arm.add(orb);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: spriteTex, color: hdr(0xffc070, .9), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(4); arm.add(halo);
 
-  const stepGeo = BufferGeometryUtils.mergeBufferGeometries([boxAt(2.2, .3, 1.3, 0, 0, 0), boxAt(2.3, .08, 1.4, 0, .17, 0)]), steps = [];
-  for (let i = 0; i < 11; i++) { const m = new THREE.Mesh(stepGeo, plain); m.position.set(-i * 1.9 * .8 - 1, .1 + i * .85, -13.5 - i * 2.3); m.rotation.y = -.3 - i * .02; m.castShadow = m.receiveShadow = true; g.add(m); steps.push([m, m.position.y, r() * TAU]); }
-
   const shapes = [0, 1, 2, 3].map(i => rock(i * 7.3, r)), rocks = [];
   for (let i = 0; i < 30; i++) {
     const cl = i % 3, a = cl * 2.1 + r() * 1.4 + .5, d = 22 + r() * 60, s = (cl === 0 ? 1.6 : .7) + r() * 3.2, geo = shapes[i % 4].clone();
@@ -177,6 +174,6 @@ export default function build() {
     update: (t, dt) => {
       T.value = t; sp.update(t, dt); spinners.forEach(([p, s]) => { p.rotation.y += dt * s; });
       orb.scale.setScalar(1 + .04 * Math.sin(t * 2));
-      steps.forEach(([m, y, ph]) => { m.position.y = y + Math.sin(t * .6 + ph) * .12; }); field.rotation.y += dt * .004;
+      field.rotation.y += dt * .004;
     } };
 }

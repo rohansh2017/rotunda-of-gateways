@@ -58,7 +58,7 @@ export default function build() {
   g.add(side(1, 1.3), side(-1, 7.9));
   const back = side(1, 3.1); back.rotation.y = -Math.PI / 2; back.position.set(0, 0, 15); back.scale.setScalar(1); g.add(back);
 
-  const lavaFloor = new THREE.Mesh(new THREE.PlaneGeometry(90, 330), lavaMat([0, 0, -.8], 1)); lavaFloor.rotation.x = -Math.PI / 2; lavaFloor.position.set(0, -1.4, -120); g.add(lavaFloor);
+  const lavaFloor = new THREE.Mesh(new THREE.PlaneGeometry(90, 330), lavaMat([0, 0, .8], 1)); lavaFloor.rotation.x = -Math.PI / 2; lavaFloor.position.set(0, -1.4, -120); g.add(lavaFloor);
   const fallMat = lavaMat([0, -1.6, 0], 1), lavas = [lavaFloor.material, fallMat];
   [-1, 1].forEach(s => { const f = new THREE.Mesh(new THREE.PlaneGeometry(6, 24), fallMat); f.position.set(s * 7.9, 10.6, -45); f.rotation.y = -s * Math.PI / 2; g.add(f); });
 

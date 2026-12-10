@@ -1,15 +1,8 @@
 import * as THREE from 'three';
-import { canvasTex, mulberry, TAU } from '../util.js';
+import { canvasTex, mulberry, TAU, tileFbm } from '../util.js';
 import { WALL_R as R } from './kit.js';
 
 /* All textures are painted procedurally on canvases. Colour maps are sRGB; bump maps are data (srgb:false). */
-const hash = (x, y, s) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-function pn(x, y, p, s) {
-  const xi = Math.floor(x), yi = Math.floor(y); let xf = x - xi, yf = y - yi; xf = xf * xf * (3 - 2 * xf); yf = yf * yf * (3 - 2 * yf);
-  const w = v => ((v % p) + p) % p, a = hash(w(xi), w(yi), s), b = hash(w(xi + 1), w(yi), s), c = hash(w(xi), w(yi + 1), s), d = hash(w(xi + 1), w(yi + 1), s);
-  return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf;
-}
-function fbm(x, y, p, s, o) { let v = 0, a = .5, f = 1; for (let i = 0; i < (o || 4); i++) { v += a * pn(x * f, y * f, p * f, s + i); f *= 2; a *= .5; } return v; }
 
 function surface(size, fn, w2) {
   const W = size, H = w2 || size, col = new Uint8ClampedArray(W * H * 4), hei = new Uint8ClampedArray(W * H * 4);
@@ -24,17 +17,17 @@ function surface(size, fn, w2) {
   return { map, bump };
 }
 export const plaster = surface(512, (u, v) => {
-  const n = fbm(u * 6, v * 6, 6, 1), f = fbm(u * 48, v * 48, 48, 5, 2), s = fbm(u * 3, v * 3, 3, 9);
+  const n = tileFbm(u * 6, v * 6, 6, 1), f = tileFbm(u * 48, v * 48, 48, 5, 2), s = tileFbm(u * 3, v * 3, 3, 9);
   /* calm and deep: the portals must be the brightest things in the room */
   const k = .6 + .2 * n + .04 * f - .08 * s * s;
   return [150 * k, 112 * k, 84 * k, n * .6 + f * .2];
 });
 export const walnut = surface(512, (u, v) => {
-  const g = fbm(u * 70, v * 2, 70, 3, 2), k = .82 + .2 * g + .05 * fbm(u * 12, v * 1, 12, 4, 2);
+  const g = tileFbm(u * 70, v * 2, 70, 3, 2), k = .82 + .2 * g + .05 * tileFbm(u * 12, v * 1, 12, 4, 2);
   return [92 * k, 52 * k, 30 * k, g * .5];
 });
 export const stone = surface(512, (u, v) => {
-  const w = fbm(u * 3, v * 3, 3, 21), vein = Math.pow(1 - Math.abs(2 * fbm(u * 4 + w * .7, v * 4 + w * .7, 4, 31, 3) - 1), 10), g = fbm(u * 60, v * 60, 60, 41, 2);
+  const w = tileFbm(u * 3, v * 3, 3, 21), vein = Math.pow(1 - Math.abs(2 * tileFbm(u * 4 + w * .7, v * 4 + w * .7, 4, 31, 3) - 1), 10), g = tileFbm(u * 60, v * 60, 60, 41, 2);
   const k = .82 + .16 * w + .04 * g - .1 * vein; /* plain stone: only a faint vein, no sparkle */
   return [176 * k, 156 * k, 128 * k, w * .3 + g * .15 + vein * .1];
 });

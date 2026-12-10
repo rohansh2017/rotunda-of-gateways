@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { srgb, hdr, lin } from '../materials.js';
-import { TAU, clamp, lerp, mulberry, fbm, canvasTex, spriteTex } from '../util.js';
+import { TAU, clamp, lerp, mulberry, fbm, tileFbm, canvasTex, spriteTex } from '../util.js';
 import { followers } from '../sky.js';
 import { drift, jagged } from './common.js';
 import { shaderSky, rockBlob, noiseTexture } from './fireKit.js';
@@ -19,7 +19,7 @@ const rippleTex = () => {
   const t = canvasTex(256, 256, (g, w, h) => {
     const img = g.createImageData(w, h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const v = .5 + .5 * Math.sin((y / h * 12 + fbm(x / w * 4, y / h * 4, 3) * 3) * TAU), o = (y * w + x) * 4;
+      const v = .5 + .5 * Math.sin((y / h * 12 + tileFbm(x / w * 4, y / h * 4, 4, 7, 3) * 3) * TAU), o = (y * w + x) * 4;
       img.data[o] = img.data[o + 1] = img.data[o + 2] = v * 255; img.data[o + 3] = 255;
     }
     g.putImageData(img, 0, 0);

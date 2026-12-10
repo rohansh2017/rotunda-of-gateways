@@ -14,6 +14,14 @@ function vnoise(x,y){
 }
 function fbm(x,y,o){o=o||4;let v=0,a=.5;for(let i=0;i<o;i++){v+=a*vnoise(x,y);x*=2.03;y*=2.03;a*=.5;}return v;}
 
+const hash = (x, y, s) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function pn(x, y, p, s) {
+  const xi = Math.floor(x), yi = Math.floor(y); let xf = x - xi, yf = y - yi; xf = xf * xf * (3 - 2 * xf); yf = yf * yf * (3 - 2 * yf);
+  const w = v => ((v % p) + p) % p, a = hash(w(xi), w(yi), s), b = hash(w(xi + 1), w(yi), s), c = hash(w(xi), w(yi + 1), s), d = hash(w(xi + 1), w(yi + 1), s);
+  return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf;
+}
+function tileFbm(x, y, p, s, o) { let v = 0, a = .5, f = 1; for (let i = 0; i < (o || 4); i++) { v += a * pn(x * f, y * f, p * f, s + i); f *= 2; a *= .5; } return v; }
+
 function canvasTex(w,h,draw,opts){
   opts=opts||{};
   const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -32,4 +40,4 @@ const spriteTex=canvasTex(64,64,(g,w,h)=>{
 },{srgb:false});
 
 
-export { mulberry, fract, hash2, vnoise, fbm, canvasTex, spriteTex };
+export { mulberry, fract, hash2, vnoise, fbm, tileFbm, canvasTex, spriteTex };

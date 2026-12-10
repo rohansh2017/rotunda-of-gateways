@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLSL_SRGB_TO_LINEAR, GLSL_OUTPUT } from '../materials.js';
-import { TAU, mulberry, fbm, canvasTex } from '../util.js';
+import { TAU, mulberry, fbm, tileFbm, canvasTex } from '../util.js';
 import { followers } from '../sky.js';
 
 /* 3D value noise + fbm. Every shader that includes it must declare `uniform float uTime`. */
@@ -57,7 +57,7 @@ export function noiseTexture(seed, freq = 8, size = 256, octaves = 5, ridged = f
   return canvasTex(size, size, (g, w, h) => {
     const img = g.createImageData(w, h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      let n = fbm(x / w * freq + seed, y / h * freq + seed * 1.7, octaves);
+      let n = tileFbm(x / w * freq, y / h * freq, freq, seed, octaves);
       if (ridged) n = 1 - Math.abs(n - .5) * 2;
       const v = Math.max(0, Math.min(255, n * 255)), o = (y * w + x) * 4;
       img.data[o] = img.data[o + 1] = img.data[o + 2] = v; img.data[o + 3] = 255;
