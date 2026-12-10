@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const mergeBufferGeometries = g => BufferGeometryUtils.mergeBufferGeometries(g);
 import { srgb, lin } from '../materials.js';
-import { TAU, clamp, lerp, mulberry, vnoise, fbm, canvasTex } from '../util.js';
+import { TAU, clamp, mulberry, vnoise, canvasTex } from '../util.js';
 
 /* Helpers shared by the three cold realms (Snow Peak, Aurora Lake, Ice Cavern). */
 

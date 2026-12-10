@@ -28,6 +28,8 @@ export function placeDials(doors, rotunda, colliders) {
     const base = disc.quaternion.clone(), n = d.realms.length;
     let turns = 0, anim = null;
     const setAngle = a => disc.quaternion.copy(base).multiply(q.setFromAxisAngle(AX, a));
+    const finish = () => { if (!anim) return; turns++; setAngle(-turns * STEP); d.gate.endSwitch(); anim = null; };
+    d.settle = finish; /* entering the realm mid-switch: the dial only updates in the rotunda, so end it now */
     registerInteractable({
       pos: m.position, range: 1.8, hint: 'Press E to turn the dial', ready: () => !anim,
       act() {
@@ -39,7 +41,7 @@ export function placeDials(doors, rotunda, colliders) {
         if (!anim || !anim.go) return;
         anim.t += dt / DUR; const p = Math.min(1, anim.t), e = ease(p);
         setAngle(-(turns + e) * STEP); d.gate.setProgress(e);
-        if (p >= 1) { turns++; d.gate.endSwitch(); anim = null; }
+        if (p >= 1) finish();
       },
     });
   });

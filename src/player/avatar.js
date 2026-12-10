@@ -3,9 +3,9 @@
    gait.js and is driven by distance. Height 1.8 m, eyes at 1.7 m. The model faces +z; the group is turned by yaw+PI.
    Draw calls: 5 skinned meshes + cloak + collar + blob shadow. */
 import * as THREE from 'three';
-import {srgb,lin} from '../materials.js';
-import {Parts,loft,blob,chain,sm} from './loft.js';
-import {createCloak} from './cloak.js';
+import { srgb } from '../materials.js';
+import { Parts, loft, blob, chain, sm } from './loft.js';
+import { createCloak } from './cloak.js';
 
 const V3=THREE.Vector3,Q=THREE.Quaternion,PI=Math.PI;
 const L1=.43,L2=.41,ANK=.09,BALL=.16,HEEL=.07,HIP_X=.09,REST_Y=.93;

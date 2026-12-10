@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const mergeBufferGeometries = g => BufferGeometryUtils.mergeBufferGeometries(g);
-import { srgb, hdr } from '../materials.js';
 import { instance } from '../models.js';
-import { WALL_R as R, D2R, pol, TriBuilder, wrap, rbox, tf, frameAt } from './kit.js';
+import { WALL_R as R, D2R, pol, TriBuilder, wrap, rbox, frameAt } from './kit.js';
 import { adoptProp } from './props.js';
-import { H, PILASTERS, WINDOWS, ROSE } from './architecture.js';
+import { H, ROSE } from './architecture.js';
 
 /* props, lamps, the Eye, grounding shadows and light shafts */
-export const SCONCES = [45, 105, 165, 230, 290, 350]; /* each stands on a pilaster */
+const SCONCES = [45, 105, 165, 230, 290, 350]; /* each stands on a pilaster */
 const lathe = (pts, seg) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg || 14);
 
 /* contact shadows: soft dark blobs on the floor under everything (one merged mesh, one draw call) */
@@ -124,14 +123,16 @@ export function addProps(batch, castBatch, shadows, colliders) {
     const m = instance(name); if (!m) return false;
     const p = pol(deg, r, 0); m.position.set(p[0], 0, p[2]); if (r) m.lookAt(0, 0, 0); m.updateMatrixWorld(true);
     m.traverse(o => { if (o.isMesh && !adoptProp(o)) (cast ? castBatch : batch).add(o.material, o.geometry, o.matrixWorld); });
-    if (collide) colliders.push({ x: p[0], z: p[2], r: collide });
+    /* collide: radius, or [radius, ...offsets along the wall] so long flat props get several circles */
+    const [cr, ...offs] = [].concat(collide || []), tx = -Math.sin(deg * D2R), tz = Math.cos(deg * D2R);
+    if (cr) (offs.length ? offs : [0]).forEach(o => colliders.push({ x: p[0] + tx * o, z: p[2] + tz * o, r: cr }));
     if (sh) shadows.push([p[0], p[2], sh[0], sh[1], r ? (deg + 90) * D2R : 0, sh[2] || 1]);
     return true;
   };
-  [0, 60, 120, 180].forEach(a => place('prop_bookshelf', a, 9.25, 0, false, [1.35, .6]));
-  place('prop_relic_case', 150, 9.2, 0, true, [.8, .6]);
+  [0, 60, 120, 180].forEach(a => place('prop_bookshelf', a, 9.25, [.9, -.8, 0, .8], false, [1.35, .6]));
+  place('prop_relic_case', 150, 9.2, [.8, -.3, .3], true, [.8, .6]);
   place('prop_lectern', 40, 5.4, .75, true, [.7, .6]);
-  place('prop_globe', 140, 5.4, .8, true, [.85, .85]);
+  place('prop_globe', 140, 5.4, .95, true, [.85, .85]);
   return place('prop_pedestal', 0, 0, 0, true, [1.45, 1.45, 1.1]);
 }
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { srgb } from './materials.js';
-import { TAU, clamp, lerp, mulberry, fract, hash2, vnoise, fbm, canvasTex, spriteTex } from './util.js';
+import { TAU, mulberry, canvasTex, spriteTex } from './util.js';
 
 const followers=[]; /* meshes that stay centred on the camera (sky domes) */
 function skyDome(stops){

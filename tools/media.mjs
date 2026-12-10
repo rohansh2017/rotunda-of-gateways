@@ -15,7 +15,7 @@ await page.goto('http://localhost:5303/');
 await page.waitForFunction(() => window.__rotunda, null, { timeout: 30000 });
 
 const idle = async () => { // not travelling, fade overlay gone, then let lights/portals settle
-  await page.waitForFunction(() => !window.__rotunda.state.busy && !document.querySelector('#fade.on'));
+  await page.waitForFunction(() => !window.__rotunda.state.busy);
   await page.waitForTimeout(1200);
 };
 const shot = async name => { await idle(); await page.screenshot({ path: `${OUT}/${name}.png` }); console.log(name); };

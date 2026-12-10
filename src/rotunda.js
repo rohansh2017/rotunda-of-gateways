@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { srgb, hdr } from './materials.js';
 import { spriteTex } from './util.js';
-import { Batch, TriBuilder } from './rotunda/kit.js';
+import { Batch } from './rotunda/kit.js';
 import { propsGroup, updateProps } from './rotunda/props.js';
 import { plaster, walnut, stone, floorTex, skyTex, roseTex, blobTex } from './rotunda/textures.js';
 import { H, PILASTERS, buildArchitecture } from './rotunda/architecture.js';
@@ -52,8 +52,6 @@ const flameMeshes = flameMesh(buildSconces(arch, M, flames, glow)); rotunda.add(
 buildFurniture(arch, M, shadows, colliders);
 addProps(props, cast, shadows, colliders);
 PILASTERS.forEach(a => wallShadow(shadows, a, R - .25, .6, .32, 1));
-SCONCE_DUMMY();
-function SCONCE_DUMMY() { }
 arch.build(rotunda, false); props.build(rotunda, false); cast.build(rotunda, true); flames.build(rotunda, false); glow.build(rotunda, false);
 rotunda.add(shadowMesh(shadows, M.blob), shaftMesh(M.shaft), propsGroup);
 
@@ -87,4 +85,4 @@ function updateRotunda(t) {
 }
 rotunda.updateMatrixWorld(true);
 
-export { colliders, rotunda, look, sun, R, H, brass, darkWood, onWall, floorTex, updateRotunda };
+export { colliders, rotunda, look, sun, R, H, brass, onWall, floorTex, updateRotunda };

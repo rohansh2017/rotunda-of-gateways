@@ -6,7 +6,7 @@
    - capsules around the legs, arms and torso push particles out, so the cloak never passes through the body.
    Fixed 1/60 s steps keep it independent of the frame rate. The mesh lives in world space. */
 import * as THREE from 'three';
-import {srgb,lin} from '../materials.js';
+import { lin } from '../materials.js';
 const COLS=15,ROWS=13,N=COLS*ROWS,STEP=1/60;
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
 

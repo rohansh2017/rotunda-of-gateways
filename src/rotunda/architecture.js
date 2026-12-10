@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WALL_R as R, D2R, pol, smooth, TriBuilder, wrap, sweepFlat, fillPoly, fillRect, ringSweep, rbox, tf, frameAt, paint } from './kit.js';
+import { WALL_R as R, D2R, pol, smooth, TriBuilder, wrap, sweepFlat, fillPoly, fillRect, ringSweep, rbox, tf, frameAt } from './kit.js';
 import { lin } from '../materials.js';
 import { instance } from '../models.js';
 
@@ -7,7 +7,7 @@ import { instance } from '../models.js';
    cornice, windows with reveals, the rose window and the coffered dome. */
 export const H = 8;
 export const PILASTERS = [15, 45, 75, 105, 135, 165, 190, 230, 250, 290, 310, 350];
-export const WINDOWS = [0, 30, 60, 120, 150, 180, 240, 300];
+const WINDOWS = [0, 30, 60, 120, 150, 180, 240, 300];
 export const ROSE = { a: 90, y: 5.15, r: 1.6 };
 const SILL = 3.45, SPRING = 5.65, WW = .95, DEPTH = .5, Y0 = 2.3;
 const g1 = v => [v, v, v];

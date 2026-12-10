@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { srgb, lin, GLSL_OUTPUT } from '../materials.js';
-import { TAU, clamp, lerp, mulberry, fbm, canvasTex } from '../util.js';
+import { srgb, GLSL_OUTPUT } from '../materials.js';
+import { TAU, clamp, mulberry, fbm, canvasTex } from '../util.js';
 import { skyDome } from '../sky.js';
 import { drift } from './common.js';
 import { smooth, merge, hexCrystal } from './coldKit.js';
@@ -78,7 +78,7 @@ export default function build() {
 
   /* cracked, reflective floor over a dark base: the hero cluster is mirrored below it */
   const base = new THREE.Mesh(new THREE.CircleGeometry(42, 48), new THREE.MeshBasicMaterial({ color: srgb(0x03111f) })); base.rotation.x = -Math.PI / 2; base.position.y = -.1; g.add(base);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(42, 48), new THREE.MeshStandardMaterial({ map: crackTex, bumpMap: crackTex, bumpScale: .12, roughness: .12, metalness: .1, envMapIntensity: .9, transparent: true, opacity: .8 }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(42, 48), new THREE.MeshStandardMaterial({ map: crackTex, bumpMap: crackTex, bumpScale: .12, roughness: .45, metalness: .1, envMapIntensity: .9, transparent: true, opacity: .8 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.renderOrder = 2; g.add(floor);
 
   /* crystals */
@@ -141,6 +141,6 @@ export default function build() {
   return {
     group: g, fog: { color: 0x06182c, density: .017 }, bg: 0x06182c, spawn: { x: 0, z: 8, yaw: 0 }, gateZ: 14.2, bounds: 15, sun, shadowRadius: 30,
     colliders, look: { exposure: 1, bloom: { strength: .5, radius: .7, threshold: .8 }, vignette: .38 }, envIntensity: .6,
-    update: (t, dt) => { U.uT.value = t; dust.update(t, dt); lights[0].intensity = 2.2 + .3 * Math.sin(t * 1.3); }
+    update: (t, dt) => { U.uT.value = t; dust.update(t, dt); lights[0].intensity = .9 + .15 * Math.sin(t * 1.3); }
   };
 }

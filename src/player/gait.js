@@ -41,4 +41,4 @@ function stepGait(g,inp,dt){
   g.lookYaw+=wrap(inp.yaw-g.lookYaw)*k;g.lookPitch+=(inp.pitch-g.lookPitch)*k;
   return g;
 }
-export {createGait,stepGait,strideFor,sstep,damp,wrap,clamp,WALK,RUN};
+export {createGait,stepGait};

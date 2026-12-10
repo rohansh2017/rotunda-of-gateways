@@ -122,10 +122,10 @@ export default function build() {
   solid(head);
   colliders.push({ x: -24, z: -14, r: 3 });                                          // outside the disc today; kept if bounds grow
 
-  /* the path: paving strip from the spawn to the temple steps */
-  const pt = pavingTex(); pt.repeat.set(1, 8);
-  const path = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 42), new THREE.MeshStandardMaterial({ map: pt, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2 }));
-  path.rotation.x = -Math.PI / 2; path.position.set(0, .01, -4); path.receiveShadow = true; g.add(path);
+  /* the path: paving strip from under the return ring (z=19) to the temple steps */
+  const pt = pavingTex(); pt.repeat.set(1, 8.6);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 45), new THREE.MeshStandardMaterial({ map: pt, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2 }));
+  path.rotation.x = -Math.PI / 2; path.position.set(0, .01, -2.5); path.receiveShadow = true; g.add(path);
 
   /* boulders around the path (not near the spawn arc or the way back) */
   const rocks = new THREE.MeshStandardMaterial({ color: srgb(0xa98462), roughness: .95, bumpMap: stone.bumpMap, bumpScale: .1 });

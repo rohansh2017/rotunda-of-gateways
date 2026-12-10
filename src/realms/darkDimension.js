@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { srgb, hdr, GLSL_SRGB_TO_LINEAR, GLSL_OUTPUT } from '../materials.js';
-import { TAU, clamp, mulberry } from '../util.js';
+import { TAU, mulberry } from '../util.js';
 import { drift } from './common.js';
 import { GLSL_NOISE, shaderSky, crackTexture, rockBlob, noiseTexture } from './fireKit.js';
 

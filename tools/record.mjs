@@ -23,11 +23,11 @@ const tourRealm = (id, door, realm, title, sub) => ({
   id, secs: 4.5, caption: [`${door} → ${realm}`, sub],
   async run(c) {
     await c.go(([d, k]) => { const R = window.__rotunda; R.doors[d].choice = k; R.travel('env', d); }, [DOOR[door], REALM_K[realm]]);
-    await c.skip(0.75);                                // rotunda fading out: hide it, start on the swapped realm
+    await c.skip(0.75);                               
     await c.until(() => !window.__rotunda.state.busy);
     await c.look(-150, 0, 1.4); await c.look(300, 0, 1.6);
     await c.go(() => window.__rotunda.travel('rotunda'));
-    await c.idle(0.7);                                 // fade to colour, then the rest happens off-camera
+    await c.idle(0.7);                                
     await c.skip.until(() => !window.__rotunda.state.busy);
   },
 });

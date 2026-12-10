@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TAU, clamp, lerp, mulberry, fract, hash2, vnoise, fbm, canvasTex, spriteTex } from './util.js';
+import { lerp } from './util.js';
 import { rotunda, onWall, colliders } from './rotunda.js';
 import { REALMS, previewTex } from './realms/catalog.js';
 import { buildGate } from './portal.js';
@@ -23,7 +23,7 @@ const doors=DOOR_DEFS.map((def,i)=>{
   const p=onWall(def.angle,DOOR_DIST);gate.group.position.copy(p);gate.group.lookAt(0,0,0);
   rotunda.add(gate.group);setDoorAnchor(i,gate.group);gate.setRealm(realms[0],true);
   gate.group.traverse(o=>{o.userData.door=i;if(o.isMesh&&o.material.isMeshStandardMaterial)o.castShadow=true;});
-  const d={i,def,gate,realms,choice:0,hover:0,sel:0,selected:false,trans:null,prevZ:1,
+  const d={i,def,gate,realms,choice:0,hover:0,prevZ:1,
     realmIndex(){return realms[d.choice];},
     setChoice(k){
       if(k===d.choice)return;
@@ -31,10 +31,8 @@ const doors=DOOR_DEFS.map((def,i)=>{
     },
     update(t,dt,hovered){
       d.hover=lerp(d.hover,hovered?1:0,1-Math.exp(-dt*8));
-      const was=d.sel>.5;d.sel=lerp(d.sel,d.selected?1:0,1-Math.exp(-dt*6));
-      if(!was&&d.sel>.5)gate.burst();
-      gate.u.uHover.value=d.hover;gate.u.uSel.value=d.sel;
-      gate.update(t,dt,Math.max(d.hover*.6,d.sel));
+      gate.u.uHover.value=d.hover;
+      gate.update(t,dt,d.hover*.6);
     }
   };
   return d;
@@ -45,4 +43,4 @@ const doorGroups=doors.map(d=>d.gate.group);
 
 placeDials(doors,rotunda,colliders);
 
-export { DOOR_DIST, DOOR_DEFS, doors, doorGroups };
+export { doors, doorGroups };

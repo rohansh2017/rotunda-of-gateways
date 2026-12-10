@@ -5,3 +5,4 @@ shots/
 *.blend1
 .DS_Store
 video/
+__pycache__/

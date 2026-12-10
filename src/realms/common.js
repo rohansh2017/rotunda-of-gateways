@@ -18,10 +18,10 @@
                 The environment map itself is generated from the realm's sky domes (skyDome() in sky.js).
                 Materials flagged material.userData.keepEnv = true keep their own envMapIntensity.
 
-   Colours: see materials.js. Every code-made Color goes through srgb()/hslSRGB()/hdr(); vertex colours through lin().
+   Colours: see materials.js. Every code-made Color goes through srgb()/hdr(); vertex colours through lin().
    Shaders: write linear to gl_FragColor and end main() with GLSL_OUTPUT. */
 import * as THREE from 'three';
-import { TAU, clamp, lerp, mulberry, fract, hash2, vnoise, fbm, canvasTex, spriteTex } from '../util.js';
+import { TAU, clamp, fbm, spriteTex } from '../util.js';
 
 function drift(n,o){
   const pos=new Float32Array(n*3),ph=new Float32Array(n);
@@ -48,15 +48,8 @@ function jagged(geo,amp,fq,seed){
   }
   geo.computeVertexNormals();return geo;
 }
-const crackTex=canvasTex(512,512,(g,w,h)=>{
-  const r=mulberry(77);g.fillStyle='#000';g.fillRect(0,0,w,h);g.lineCap='round';
-  for(let k=0;k<26;k++){
-    let x=r()*w,y=r()*h,a=r()*TAU;g.strokeStyle='rgb(255,'+(70+r()*70|0)+',20)';g.lineWidth=1+r()*3;g.beginPath();g.moveTo(x,y);
-    for(let s=0;s<14;s++){a+=(r()-.5)*1.1;x+=Math.cos(a)*(14+r()*22);y+=Math.sin(a)*(14+r()*22);g.lineTo(x,y);}
-    g.stroke();
-  }
-});
+
+
 const flicker=(light,base,t,s)=>{light.intensity=base*(.8+.2*Math.sin(t*8+s)*Math.sin(t*3.1+s*2));};
 
-
-export { drift, jagged, crackTex, flicker };
+export { drift, jagged, flicker };

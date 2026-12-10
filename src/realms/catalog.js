@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TAU, clamp, lerp, mulberry, fract, hash2, vnoise, fbm, canvasTex, spriteTex } from '../util.js';
+import { TAU, mulberry, canvasTex } from '../util.js';
 
 /* ---------- realm catalogue and painted previews (shown inside the doors) ---------- */
 const REALMS=[
@@ -86,4 +86,4 @@ function setPreviewImage(i,rgba,w,h){
   g.putImageData(img,0,0);t.needsUpdate=true;
 }
 
-export { REALMS, paintPreview, previewTex, setPreviewImage };
+export { REALMS, previewTex, setPreviewImage };

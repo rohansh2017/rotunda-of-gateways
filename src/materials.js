@@ -11,8 +11,6 @@ import * as THREE from 'three';
 export const srgb = hex => new THREE.Color(hex).convertSRGBToLinear();
 /* same, but writes into an existing Color (animated colours) */
 export const setSRGB = (color, hex) => color.set(hex).convertSRGBToLinear();
-/* hue/saturation/lightness picked by eye (0..1) -> linear Color */
-export const hslSRGB = (h, s, l) => new THREE.Color().setHSL(h, s, l).convertSRGBToLinear();
 /* a light emitter: linear colour multiplied above 1 so it is HDR and the bloom pass picks it up */
 export const hdr = (hex, k) => srgb(hex).multiplyScalar(k);
 /* one sRGB channel (0..1), for vertex colour arrays filled with plain numbers */

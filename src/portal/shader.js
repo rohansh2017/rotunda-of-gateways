@@ -12,7 +12,7 @@ void main(){vUv=uv;vLocal=vec3(position.x,position.y+uCy,0.);gl_Position=project
 
 export const PORTAL_FS = `precision highp float;
 ${GLSL_SRGB_TO_LINEAR}
-uniform float uTime,uMix,uDir,uHover,uSel,uFlash,uLow,uHaveA,uHaveB,uMultA,uMultB,uCy,uRadius,uLive,uSkip,uMultL,uFrame,uLiveB,uMultLB;uniform vec2 uRes;uniform sampler2D uRT,uRTB;
+uniform float uTime,uMix,uDir,uHover,uFlash,uLow,uHaveA,uHaveB,uMultA,uMultB,uCy,uRadius,uLive,uSkip,uMultL,uFrame,uLiveB,uMultLB,uCap;uniform vec2 uRes;uniform sampler2D uRT,uRTB;
 uniform vec2 uDims;uniform vec3 uAccent,uCam,uEye;uniform int uShape;
 uniform samplerCube uCubeA,uCubeB;uniform mat3 uRotA,uRotB;uniform sampler2D uTexA,uTexB;
 varying vec2 vUv;varying vec3 vLocal;
@@ -65,7 +65,8 @@ void main(){
   float nz=mix(1.,smoothstep(.25,1.6,uCam.z),uLive*(1.-uSkip)*(gl_FrontFacing?1.:0.));
   float flow=fbm(vLocal.xy*3.2+vec2(0.,-t*.3));
   /* lens: strong only within ~0.7 m of the rim */
-  float rimK=pow(clamp(1.-e/.75,0.,1.),2.)*nz;
+  /* the lens is metres wide, so up close it fills the screen: ease it to a quarter strength inside ~1.5 m */
+  float rimK=pow(clamp(1.-e/.75,0.,1.),2.)*nz*mix(1.,.25+.75*smoothstep(1.5,6.,uCam.z),uLive*(1.-uSkip)*(gl_FrontFacing?1.:0.));
   float bulge=rimK*(.55+.35*(flow-.5)*2.+.1*uHover)+uFlash*.15*rimK;
   vec3 F=vec3(vLocal.xy+inw*bulge*.55+vec2(flow-.5,fbm(vLocal.xy*3.2+7.)-.5)*rimK*.5,0.);
   vec3 rd=normalize(F-uCam);
@@ -99,6 +100,7 @@ void main(){
     vec2 ca2=(inw.x*vec2(jy.y,-jx.y)+inw.y*vec2(-jy.x,jx.x))/det*ok*rimK*.04;
     vec2 uv0=(gl_FragCoord.xy+pxo)/uRes;
     vec3 L=vec3(texture2D(uRT,clamp(uv0+ca2/uRes,.001,.999)).r,texture2D(uRT,clamp(uv0,.001,.999)).g,texture2D(uRT,clamp(uv0-ca2/uRes,.001,.999)).b)*uMultL;
+    float lm=max(L.r,max(L.g,L.b)),lk=.6*uCap;L*=(min(lm,lk)+(uCap-lk)*(1.-exp(-max(lm-lk,0.)/(uCap-lk))))/max(lm,1e-4); /* soft ceiling, see main.js */
     if(inB>0.&&uLiveB>.5){vec3 Lb=vec3(texture2D(uRTB,clamp(uv0+ca2/uRes,.001,.999)).r,texture2D(uRTB,clamp(uv0,.001,.999)).g,texture2D(uRTB,clamp(uv0-ca2/uRes,.001,.999)).b)*uMultLB;L=mix(L,Lb,inB);}
     col=mix(col,L,lv); /* true colours: after the crossing this is exactly what the camera sees */
   }
@@ -109,15 +111,14 @@ void main(){
   col+=uAccent*(.18*smoothstep(.7,0.,e)+.1*uHover*smoothstep(1.2,0.,e))*nz;
 
   /* molten rim: thin, irregular, hot centre fading to gold then the accent */
-  float boost=uHover*.6+uSel*.5+uFlash;
-  float w=.025+.035*flow+.01*uHover+.008*uSel;
+  float boost=uHover*.6+uFlash;
+  float w=.025+.035*flow+.01*uHover;
   float line=smoothstep(w,0.,e+(flow-.5)*.035);
   float core=smoothstep(w*.4,0.,e+(flow-.5)*.02);
   float glow=exp(-e/(w*3.5))*.35;
-  float arcs=uSel*pow(max(cos(ang*2.-t*2.4),0.),10.); /* selected: two bright arcs travel the rim */
-  vec3 gold=vec3(1.,.5,.1),hot=vec3(1.,.82,.5);
+  vec3 gold=vec3(1.,.5,.1);
   vec3 rim=mix(gold,uAccent*2.2,.25)*(line*(1.+boost*.5)+glow*(.6+boost*.4));
-  rim+=vec3(1.,.6,.25)*core*(1.1+boost*.4)+hot*arcs*line*2.5;
+  rim+=vec3(1.,.6,.25)*core*(1.1+boost*.4);
   rim+=mix(gold,uAccent*2.5,.3)*band;
   rim*=(.9+.2*sin(t*3.+ang*5.))*nz;
   if(uLow>.5)col=clamp(col+aces(rim),0.,1.);else col+=rim;

@@ -5,7 +5,7 @@ import * as THREE from 'three';
    applies the same transform to the player (main.js cross()), so the picture before and after the switch is the same.
    While a virtual view renders, SHARED.uSkip is 1: every portal falls back to its cube map, so there is no recursion. */
 const { Matrix4: M, Vector3: V, Quaternion: Q } = THREE;
-export const SHARED = { uRes: { value: new THREE.Vector2(1, 1) }, uSkip: { value: 0 } };
+export const SHARED = { uRes: { value: new THREE.Vector2(1, 1) }, uSkip: { value: 0 }, uCap: { value: 1e4 } }; /* uCap: ceiling for the live view's brightest channel (main.js: keeps the rotunda under the realm's bloom threshold) */
 const vcam = new THREE.PerspectiveCamera(), fr = new THREE.Frustum(), pl = new THREE.Plane(), c4 = new THREE.Vector4(), q4 = new THREE.Vector4();
 const m1 = new M(), m2 = new M(), p = new V(), cp = new V(), n = new V(), q = new Q(), sz = new THREE.Vector2(), ndc = new V();
 const ROT = new M().makeRotationY(Math.PI), ONE = new V(1, 1, 1);
@@ -50,12 +50,14 @@ function screenRect(camera, src) {
 /* Render targets: slot 0 lives with its gate; the incoming slot 1 of a dial switch comes from a one-target pool that is allocated
    (reserveTarget, during the loading veil) before it is needed and handed back when the switch ends (releaseSlot). */
 const newTarget = (w, h, low) => { const rt = new THREE.WebGLMultisampleRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); rt.samples = low ? 0 : 4; return rt; };
-let spare = null;
+let spare = null, ret = null; /* ret: the one target every realm's return ring renders into (only the active realm's is ever visible) */
 const takeSpare = (w, h, low) => { const rt = spare || newTarget(w, h, low); spare = null; return rt; };
 export function reserveTarget(renderer, low) {
-  if (spare) return;
-  renderer.getDrawingBufferSize(sz); spare = newTarget(Math.max(1, sz.x * (low ? .5 : 1) | 0), Math.max(1, sz.y * (low ? .5 : 1) | 0), low);
-  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(spare); renderer.setRenderTarget(prev); /* allocates the storage now */
+  renderer.getDrawingBufferSize(sz);
+  const prev = renderer.getRenderTarget(), mk = () => { const rt = newTarget(Math.max(1, sz.x * (low ? .5 : 1) | 0), Math.max(1, sz.y * (low ? .5 : 1) | 0), low); renderer.setRenderTarget(rt); return rt; }; /* setRenderTarget allocates the storage now */
+  if (!spare) spare = mk();
+  if (!ret) ret = mk();
+  renderer.setRenderTarget(prev);
 }
 export function releaseSlot(g) { const S = g.live; if (S && S.rt[1]) { if (!spare) spare = S.rt[1]; else S.rt[1].dispose(); S.rt[1] = null; } }
 
@@ -81,7 +83,7 @@ export function renderPortal(renderer, camera, src, dst, scene, followers, o) {
   followers.forEach(f => f.position.copy(vcam.position));
   renderer.getDrawingBufferSize(sz);
   const s = o.low ? .5 : 1, w = Math.max(1, sz.x * s | 0), h = Math.max(1, sz.y * s | 0);
-  const rt = S.rt[slot] || (S.rt[slot] = slot ? takeSpare(w, h, o.low) : newTarget(w, h, o.low));
+  const rt = o.shared ? (ret || (ret = newTarget(w, h, o.low))) : S.rt[slot] || (S.rt[slot] = slot ? takeSpare(w, h, o.low) : newTarget(w, h, o.low));
   u[slot ? 'uRTB' : 'uRT'].value = rt.texture;
   const ss = o.low ? 0 : 4; if (rt.samples !== ss) { rt.samples = ss; rt.dispose(); }
   if (rt.width !== w || rt.height !== h) rt.setSize(w, h);

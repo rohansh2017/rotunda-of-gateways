@@ -18,7 +18,7 @@ import * as THREE from 'three';
      in half-float, and every sample is NaN-guarded (a single NaN pixel would smear into a black square). */
 
 /* look = per-scene mood. Every field is optional; withLook() fills the gaps from DEFAULT_LOOK. */
-export const DEFAULT_LOOK = {
+const DEFAULT_LOOK = {
   exposure: 1,                                   // linear multiplier before ACES (renderer.toneMappingExposure)
   bloom: { strength: 0.3, radius: 0.5, threshold: 1 }, // threshold: a pixel blooms where its brightest channel (after exposure) exceeds it
   vignette: 0.25,                                // 0 = none, 1 = corners fully black

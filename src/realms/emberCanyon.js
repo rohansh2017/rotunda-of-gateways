@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BufferGeometryUtils } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { srgb, lin, hdr, GLSL_SRGB_TO_LINEAR, GLSL_OUTPUT } from '../materials.js';
-import { TAU, clamp, mulberry, fbm, spriteTex } from '../util.js';
+import { srgb, lin, GLSL_SRGB_TO_LINEAR, GLSL_OUTPUT } from '../materials.js';
+import { clamp, mulberry, fbm, spriteTex } from '../util.js';
 import { drift, flicker } from './common.js';
 import { GLSL_NOISE, shaderSky, noiseTexture } from './fireKit.js';
 
@@ -66,9 +66,11 @@ export default function build() {
   const fallMat = lavaMat([0, -1.6, 0], 1), lavas = [lavaFloor.material, fallMat];
   [-1, 1].forEach(s => { const f = new THREE.Mesh(new THREE.PlaneGeometry(6, 24), fallMat); f.position.set(s * 7.9, 10.6, -45); f.rotation.y = -s * Math.PI / 2; g.add(f); });
 
-  const slabBump = bump.clone(); slabBump.repeat.set(3, 10); slabBump.needsUpdate = true;
-  const slabMat = new THREE.MeshStandardMaterial({ color: srgb(0x3a3436), roughness: .85, bumpMap: slabBump, bumpScale: 1.5 });
-  const box = (w, h, d, x, y, z, m = slabMat) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; g.add(b); return b; };
+  const slabBump = noiseTexture(4, 6, 512, 5, true); /* 512 px per 3 m tile; box UVs are in metres below, so every face gets the same texel size */
+  const slabMat = new THREE.MeshStandardMaterial({ color: srgb(0x3a3436), roughness: .85, bumpMap: slabBump, bumpScale: .35 });
+  const box = (w, h, d, x, y, z, m = slabMat) => { const bg = new THREE.BoxGeometry(w, h, d), n = bg.attributes.normal, uv = bg.attributes.uv;
+    for (let i = 0; i < uv.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), [a, c] = ax > .5 ? [d, h] : ay > .5 ? [w, d] : [w, h]; uv.setXY(i, uv.getX(i) * a / 3, uv.getY(i) * c / 3); }
+    const b = new THREE.Mesh(bg, m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; g.add(b); return b; };
   box(14.8, 1.6, 53, 0, -.8, -11.5); box(14.8, 1.6, 53, 0, -.8, -78.5);                 // causeway, top at y=0
   box(14.8, 1.2, 14, 0, -.6, -45); [-1, 1].forEach(s => { box(.5, 1.1, 14, s * 7, .55, -45); box(.5, .5, 106, s * 7.05, .2, -52); });
   [-1, 1].forEach(s => { const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 4, 6), slabMat); pier.position.set(s * 4.2, -2.2, -45); g.add(pier); });

@@ -133,7 +133,7 @@ export default function build() {
   body.setAttribute('color', new THREE.BufferAttribute(col, 3)); body.computeVertexNormals();
   const marble = new THREE.MeshStandardMaterial({ map: marbleTex, roughness: .35, metalness: .05, vertexColors: true });
   const daisMesh = new THREE.Mesh(body, marble); daisMesh.receiveShadow = true; g.add(daisMesh);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(11.9, 96), new THREE.MeshStandardMaterial({ map: daisFloorTexture(), color: srgb(0xb4aec8), roughness: .5, metalness: .05 }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(11.9, 96), new THREE.MeshStandardMaterial({ map: daisFloorTexture(), color: srgb(0xb4aec8), roughness: .75, metalness: .02 }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = .004; floor.receiveShadow = true; g.add(floor);
 
   /* colonnade: 10 columns on r = 9 (the two beside the return ring are left out), some broken, with rubble and two architraves */
@@ -152,7 +152,7 @@ export default function build() {
   /* the great armillary: plinth, pillar, glowing orb and five tilting graduated rings, each slowly turning */
   const gold = new THREE.MeshStandardMaterial({ color: srgb(0xc8a45a), roughness: .3, metalness: .9 });
   const plinth = new THREE.Mesh(mergeParts([{ g: cylAt(1.9, 2.1, .35, 0, .175, 0, 8), c: 0xd8d2e4 }, { g: cylAt(1.5, 1.75, .35, 0, .52, 0, 8), c: 0xd8d2e4 }, { g: cylAt(1.1, 1.3, .3, 0, .85, 0, 8), c: 0xc8a45a }, { g: cylAt(.2, .3, 1.7, 0, 1.8, 0, 12), c: 0xc8a45a }]),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .5 })); plinth.castShadow = plinth.receiveShadow = true; g.add(plinth);
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .25 })); plinth.castShadow = plinth.receiveShadow = true; g.add(plinth);
   const arm = new THREE.Group(); arm.position.y = 3.3; g.add(arm);
   const bandMat = new THREE.MeshStandardMaterial({ map: bandTex, emissiveMap: bandTex, emissive: srgb(0xffd890).multiplyScalar(.45), metalness: .75, roughness: .4, side: THREE.DoubleSide });
   const spinners = [];
@@ -181,7 +181,7 @@ export default function build() {
 
   g.add(new THREE.HemisphereLight(srgb(0x9a86ee), srgb(0x20183a), .5));
   const sun = new THREE.DirectionalLight(srgb(0xfff0e0), .95); sun.position.copy(LIGHT).multiplyScalar(40); g.add(sun);
-  const warm = new THREE.PointLight(srgb(0xffc070), 1.3, 14, 1.6); warm.position.set(0, 3.3, 0); g.add(warm);
+  const warm = new THREE.PointLight(srgb(0xffc070), .7, 14, 1.6); warm.position.set(0, 3.3, 0); g.add(warm);
   const rim = new THREE.PointLight(srgb(0x6fb0ff), .8, 40, 1.2); rim.position.set(-8, 6, -14); g.add(rim);
   const sp = drift(260, { sx: 34, h: 18, sz: 34, y0: -1, vy: .15, sway: .5, size: .1, color: srgb(0xf0d8a0), add: true, opacity: .8 }); g.add(sp.points);
 

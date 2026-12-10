@@ -1,17 +1,16 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { TAU, clamp, lerp, mulberry, fract, hash2, vnoise, fbm, canvasTex, spriteTex } from './util.js';
-import { rotunda, colliders, look as rotundaLook, sun as rotundaSun, updateRotunda, R as ROT_R, H as ROT_H } from './rotunda.js';
+import { clamp, lerp } from './util.js';
+import { rotunda, colliders, look as rotundaLook, sun as rotundaSun, updateRotunda } from './rotunda.js';
 import { createPipeline, withLook } from './render.js';
 import { srgb } from './materials.js';
-import { REALMS, previewTex } from './realms/catalog.js';
+import { REALMS } from './realms/catalog.js';
 import { doors, doorGroups } from './doors.js';
 import { getEnv, peekEnv, bindRenderer } from './realms/index.js';
 import { renderPortal, releaseSlot, xform, SHARED } from './portal/live.js';
 import { createWarm } from './portal/warm.js';
 import { createGait, stepGait } from './player/gait.js';
 import { createAvatar } from './player/avatar.js';
-import { createWipe } from './player/wipe.js';
 import { interact, bindGame } from './rotunda/props.js';
 import { captureProgress, endTurbo } from './portal/capture.js';
 
@@ -50,10 +49,10 @@ rotScene.add(rotunda);
 
 /* ---------- state, interface, controls ---------- */
 const V3=THREE.Vector3;
-const state={loc:'rotunda',realm:-1,fromDoor:-1,env:null,mode:'walk',view:'first',busy:false};
+const state={loc:'rotunda',realm:-1,fromDoor:-1,env:null,busy:false};
 const player={pos:new V3(0,1.7,5.5),yaw:0,pitch:0,vel:new V3(),bob:0};
 const keys={};let auto=null,hoverDoor=-1;
-const whereEl=$('#where'),hint=$('#hint'),fade=$('#fade');
+const whereEl=$('#where'),hint=$('#hint');
 const btnReturn=$('#btnReturn'),btnQ=$('#btnQ'),fpsEl=$('#fps');
 const tmp=new V3();
 
@@ -63,7 +62,7 @@ function showHint(txt,ms){clearTimeout(hintT);if(txt)hint.textContent=txt;hint.s
 hintT=setTimeout(dimHint,14000);
 
 $('#btnHelp').addEventListener('click',e=>{const h=$('#help');h.hidden=!h.hidden;e.currentTarget.setAttribute('aria-expanded',String(!h.hidden));});
-btnReturn.addEventListener('click',()=>{if(state.loc==='env'&&!state.busy&&state.mode==='walk')auto={gate:state.env.gate};});
+btnReturn.addEventListener('click',()=>{if(state.loc==='env'&&!state.busy)auto={gate:state.env.gate};});
 
 /* quality (pixel ratio, post-processing, shadows) and fps readout */
 let low=false;try{low=localStorage.getItem('rotunda-q')==='low';}catch(e){}
@@ -133,37 +132,11 @@ if(matchMedia('(pointer: coarse)').matches){
 /* blend two looks (any may be undefined = default) */
 const lerpLook=(a,b,k)=>{a=withLook(a);b=withLook(b);const m=(x,y)=>lerp(x,y,k);
   return {exposure:m(a.exposure,b.exposure),vignette:m(a.vignette,b.vignette),tint:a.tint.map((v,i)=>m(v,b.tint[i])),bloom:{strength:m(a.bloom.strength,b.bloom.strength),radius:m(a.bloom.radius,b.bloom.radius),threshold:m(a.bloom.threshold,b.bloom.threshold)}};};
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
-/* Step-through: the camera pushes in with a wider FOV while a circular spark iris closes, the realm is swapped
-   behind it, then the iris opens on the other side. About 0.9 s. Reduced motion uses a short plain fade. */
-const wipe=createWipe($('#wipe'));let trans=null,push=0,wipeTime=0,wipeTint='';
-const ease=u=>u*u*(3-2*u),easeOut=u=>1-Math.pow(1-u,3);
-const runTrans=(kind,dur)=>new Promise(done=>{trans={kind,t:0,dur,done};});
-function transTick(dt){
-  wipeTime+=dt;
-  if(!trans){if(push!==0){push=0;wipe.clear();}return;}
-  trans.t+=dt;const u=Math.min(1,trans.t/trans.dur);
-  if(trans.kind==='close'){push=ease(u);wipe.draw(1-ease(u),wipeTime,wipeTint);}
-  else if(trans.kind==='hold'){push=1;wipe.draw(0,wipeTime,wipeTint);}
-  else{push=1-easeOut(u);wipe.draw(easeOut(u),wipeTime,wipeTint);}
-  if(u>=1){const d=trans.done;if(trans.kind==='open'){trans=null;push=0;wipe.clear();}d();}
-}
-async function travel(kind,arg){
-  if(state.busy)return;
+/* instant swap for tools (tools/*.mjs); real play crosses the seam */
+function travel(kind,arg){
+  if(state.busy||(kind==='rotunda'&&state.loc==='rotunda'))return;
   state.busy=true;auto=null;
-  const ri=kind==='env'?doors[arg].realmIndex():state.realm,css=REALMS[ri].css;
-  const swap=()=>{try{if(kind==='env')enterRealm(arg,ri);else leaveRealm();}catch(err){console.error(err);}};
-  if(reduceMotion){
-    fade.style.setProperty('--fadeA',css);fade.style.setProperty('--fadeB','#05030a');fade.classList.add('on');
-    await wait(120);swap();await wait(60);fade.classList.remove('on');await wait(120);
-  }else{
-    wipeTint=css.length===7?'rgba('+parseInt(css.slice(1,3),16)+','+parseInt(css.slice(3,5),16)+','+parseInt(css.slice(5,7),16)+',.45)':'';
-    await runTrans('close',.36);
-    trans={kind:'hold',t:0,dur:.06,done(){}};
-    swap();await wait(70);
-    await runTrans('open',.5);
-  }
-  state.busy=false;
+  try{if(kind==='env')enterRealm(arg,doors[arg].realmIndex());else leaveRealm();}catch(err){console.error(err);}finally{state.busy=false;}
 }
 /* seam: walking through a gate. The scene switches and the player is carried through the same transform the live view used,
    so nothing jumps and nothing fades. The switch happens NEAR in front of the plane, so the camera never sees past it. */
@@ -184,6 +157,7 @@ function cross(a,b){
 }
 function enterRealm(di,ri,seam){
   const e=getEnv(ri);
+  if(doors[di].settle)doors[di].settle();
   state.loc='env';state.realm=ri;state.fromDoor=di;state.env=e;
   scene=e.scene;avatar.attach(scene,seam);applyShadows();
   if(seam)e.prevZ=cross(doors[di].gate,e.gate);
@@ -206,7 +180,7 @@ const gateHalf=g=>g.halfW*g.group.scale.x; /* walkable half-opening in world uni
 /* push the player out of circular colliders [{x,z,r}] */
 function pushOut(p,list){for(const c of list){const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz);if(d<c.r){const k=c.r/(d||1);p.x=c.x+dx*k;p.z=c.z+dz*k;}}}
 function move(dt){
-  if(state.busy||state.mode!=='walk')return;
+  if(state.busy)return;
   if(auto){
     const target=auto.gate.group.localToWorld(new V3(0,1.7,-.6));
     const px=player.pos.x,pz=player.pos.z;let dx=target.x-px,dz=target.z-pz;
@@ -236,7 +210,7 @@ function move(dt){
   const ci=player.pos;
   if(state.loc==='rotunda'){
     const r=Math.hypot(ci.x,ci.z);let lim=8.7;
-    for(const d of doors){const l=d.gate.group.worldToLocal(tmp.copy(ci));if(Math.abs(l.x)<gateHalf(d.gate)&&l.z>-1.2)lim=d.gate.group.position.length()+.4;}
+    for(const d of doors){const l=d.gate.group.worldToLocal(tmp.copy(ci));if(Math.abs(l.x)<gateHalf(d.gate)&&l.z>-1.2&&l.z<2)lim=d.gate.group.position.length()+.4;}
     if(r>lim){ci.x*=lim/r;ci.z*=lim/r;}
     for(const d of doors){ /* the frame posts beside the opening are solid: stay in front of them */
       const l=d.gate.group.worldToLocal(tmp.copy(ci)),f=d.def.frame,ax=Math.abs(l.x),front=f.front+.35;
@@ -251,7 +225,7 @@ function move(dt){
   }
 }
 function checkGates(){
-  if(state.busy||state.mode!=='walk')return;
+  if(state.busy)return;
   if(hid){const z=locOf(hid,camera.position).z;if(z>.05||z<-8){showGate(hid,true);hid=null;}}
   const gates=state.loc==='rotunda'?doors.map(d=>[d,d.gate]):state.env?[[state.env,state.env.gate]]:[];
   for(const[o,g]of gates){
@@ -264,7 +238,6 @@ function checkGates(){
 const gait=createGait(),lastPos=new V3(),velSm=new V3();let fovNow=70;
 function setFov(f){if(Math.abs(f-fovNow)>.01){fovNow=f;camera.fov=f;camera.updateProjectionMatrix();}}
 const avatar=createAvatar();avatar.attach(rotScene); /* first person: invisible (ghost look), still casts its shadow; setQuality sets the look */
-const fwd3=new V3();
 function updateMotion(dt){
   const dx=player.pos.x-lastPos.x,dz=player.pos.z-lastPos.z;lastPos.copy(player.pos);
   if(Math.hypot(dx,dz)>1.5){velSm.set(0,0,0);gait.lookYaw=player.yaw;gait.lookPitch=player.pitch;avatar.reset();} /* teleport: snap */
@@ -285,16 +258,13 @@ function tick(){
   move(dt);checkGates();
   const gait=updateMotion(dt);
   avatar.update({x:player.pos.x,z:player.pos.z,yaw:player.yaw,pitch:player.pitch,vx:velSm.x,vz:velSm.z,gait,dt,t});
-  transTick(dt);if(dbg.onFrame)dbg.onFrame();
-  if(state.mode==='walk'){
-    /* bob, sway and roll go on the camera only: player.pos stays the collision and gate-crossing position */
-    const cy=Math.cos(gait.lookYaw),sy=Math.sin(gait.lookYaw);
-    camera.rotation.order='YXZ';
-    camera.position.set(player.pos.x+cy*gait.swayX,player.pos.y+gait.bobY+gait.breath,player.pos.z-sy*gait.swayX);
-    camera.rotation.set(gait.lookPitch,gait.lookYaw,gait.roll);
-    if(push>0){camera.getWorldDirection(fwd3);camera.position.addScaledVector(fwd3,1.4*push);}
-    setFov(70+gait.fov+22*push);
-  }
+  if(dbg.onFrame)dbg.onFrame();
+  /* bob, sway and roll go on the camera only: player.pos stays the collision and gate-crossing position */
+  const cy=Math.cos(gait.lookYaw),sy=Math.sin(gait.lookYaw);
+  camera.rotation.order='YXZ';
+  camera.position.set(player.pos.x+cy*gait.swayX,player.pos.y+gait.bobY+gait.breath,player.pos.z-sy*gait.swayX);
+  camera.rotation.set(gait.lookPitch,gait.lookYaw,gait.roll);
+  setFov(70+gait.fov);
   if(dbg.cam)dbg.cam(camera);
   if(state.env)state.env.followers.forEach(f=>f.position.copy(camera.position));
   if(state.loc==='rotunda'){
@@ -315,6 +285,7 @@ function tick(){
   if(state.loc==='rotunda')doors.forEach(d=>{const e=peekEnv(d.realmIndex());if(e)near(d.gate,e.look);});
   else if(state.env)near(state.env.gate,rotundaLook);
   const gradeLook=kk>0?lerpLook(srcLook,toLook,kk):srcLook,exG=withLook(gradeLook).exposure,po={low,dt};
+  SHARED.uCap.value=1e4;
   if(state.loc==='rotunda')doors.forEach(d=>{
     const g=d.gate,sw=g.sw,eT=peekEnv(sw?sw.to:d.realmIndex()),eF=sw?peekEnv(sw.from):eT;
     g.u.uLiveB.value=0;if(!sw)releaseSlot(g);if(!eF||!eT){g.u.uLive.value=0;return;}
@@ -327,12 +298,13 @@ function tick(){
   else if(state.env){
     const e=state.env,d=doors[state.fromDoor];
     po.mult=low?1:withLook(rotundaLook).exposure/exG;po.exposure=withLook(rotundaLook).exposure;
-    po.pre=()=>{rotundaSun.castShadow=!low;updateRotunda(t);doors.forEach(x=>x.update(t,dt,false));};
+    SHARED.uCap.value=low?1e4:.7*withLook(gradeLook).bloom.threshold/exG; /* the realm's bloom starts at ~.75 of its threshold (soft knee): keep the lit rotunda under that or it glares */
+    po.shared=true;po.pre=()=>{rotundaSun.castShadow=!low;updateRotunda(t);doors.forEach(x=>x.update(t,dt,false));};
     renderPortal(renderer,camera,e.gate,d.gate,rotScene,[],po);
   }
   pipeline.render(scene,camera,gradeLook,dt);
   if(veilUp){
-    const pr=captureProgress();warm.step(10);if(pr>=1&&warm.done){if(!reh.saved)console.log('REH start',performance.now()|0);rehearse();}
+    const pr=captureProgress();warm.step(10);if(pr>=1&&warm.done){rehearse();}
     veilRing.style.strokeDashoffset=100-Math.max(8,(pr*.4+warm.progress*.4+(reh.door+reh.turn/3)/doors.length*.2)*100);
     if(reh.done||performance.now()>VEIL_MAX_MS)liftVeil();
   }else warm.step(6);
@@ -344,7 +316,7 @@ const reh={door:0,turn:0,f:0,saved:null,sw:false,done:false};
 function rehearse(){
   if(reh.done)return;
   if(!reh.saved)reh.saved={pos:player.pos.clone(),yaw:player.yaw,pitch:player.pitch};
-  const d=doors[reh.door];if(reh.f===1||reh.f===9)console.log('REH',reh.door,reh.turn,reh.f,performance.now()|0);
+  const d=doors[reh.door];
   if(!d||++reh.f>900){const s=reh.saved;player.pos.copy(s.pos);player.yaw=s.yaw;player.pitch=s.pitch;player.vel.set(0,0,0);reh.done=true;return;}
   const g=d.gate.group,f=d.def.frame;
   if(reh.f===1){ /* the dial's standing spot (portal/dial.js), looking at the opening */

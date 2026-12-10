@@ -138,4 +138,3 @@ export function rbox(w, h, d, b) {
 export const tf = (x, y, z, ry, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry || 0, 0)), new THREE.Vector3(sx || 1, sy || sx || 1, sz || sx || 1));
 /* matrix that puts local +z toward the room centre at the wall angle (what Object3D.lookAt(0,0,0) gives) */
 export function frameAt(deg, r, y) { const o = new THREE.Object3D(); const p = pol(deg, r, y || 0); o.position.set(p[0], p[1], p[2]); o.lookAt(0, p[1], 0); o.updateMatrix(); return o.matrix.clone(); }
-export const paint = (g, c) => { const a = g.attributes.color; for (let i = 0; i < a.count; i++) a.setXYZ(i, c[0], c[1], c[2]); return g; };

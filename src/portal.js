@@ -3,10 +3,10 @@ import { srgb, setSRGB } from './materials.js';
 import { TAU, lerp, mulberry, canvasTex } from './util.js';
 import { brass } from './rotunda.js';
 import { instance } from './models.js';
+import { SHARED } from './portal/live.js';
 import { REALMS, previewTex } from './realms/catalog.js';
 import { PORTAL_VS, PORTAL_FS } from './portal/shader.js';
 import { buildSparks } from './portal/sparks.js';
-import { SHARED } from './portal/live.js';
 import { realmView, rotundaView, pump, isCapturing, realmExposure, rotundaExposure } from './portal/capture.js';
 
 /* ---------- gate builder: window surface, frame, sparks ---------- */
@@ -109,7 +109,7 @@ function buildGate(shape,accent,tex,opts){
   /* a return ring is built with floorRing:false; it looks into the rotunda through the door of the realm it sits in */
   const isReturn=opts.floorRing===false,ownRealm=REALMS.findIndex(r=>r.accent===accent);
   const mk=()=>({value:placeholder}),rot=()=>({value:new THREE.Matrix3()});
-  const u={uTime:{value:0},uMix:{value:0},uDir:{value:1},uHover:{value:0},uSel:{value:0},uFlash:{value:0},uLow:{value:0},uCy:{value:D.cy},uRadius:{value:isReturn?12:20},
+  const u={uTime:{value:0},uMix:{value:0},uDir:{value:1},uHover:{value:0},uFlash:{value:0},uLow:{value:0},uCy:{value:D.cy},uRadius:{value:isReturn?12:20},
     uHaveA:{value:0},uHaveB:{value:0},uMultA:{value:1},uMultB:{value:1},uDims:{value:new THREE.Vector2(D.w,D.h)},uEye:{value:new THREE.Vector3(0,1.7,isReturn?-.6:-2.5)} /* closer eye = wider view through the ring */,
     uCam:{value:new THREE.Vector3()},uAccent:{value:srgb(accent)},uShape:{value:shape},uCubeA:mk(),uCubeB:mk(),uRotA:rot(),uRotB:rot(),uTexA:{value:tex},uTexB:{value:tex},uFrame:{value:shape===0?.2:.03},uLive:{value:0},uMultL:{value:1},uRT:{value:null},uRTB:{value:null},uLiveB:{value:0},uMultLB:{value:1},...SHARED};
   const portal=new THREE.Mesh(new THREE.PlaneGeometry(D.w,D.h),new THREE.ShaderMaterial({uniforms:u,vertexShader:PORTAL_VS,fragmentShader:PORTAL_FS,side:THREE.DoubleSide,toneMapped:false,extensions:{derivatives:true}}));
@@ -148,7 +148,7 @@ function buildGate(shape,accent,tex,opts){
   const setView=(k,v)=>{slots[k]=v;};
   if(isReturn&&ownRealm>=0)setView(0,rotundaView(REALMS[ownRealm].door,2));
 
-  const gate={group:g,portal,u,iris:()=>!!trans,get sw(){return sw;},dims:D,halfW:D.w/2-.2,light,shape,accent:accentNow,accentTo,
+  const gate={group:g,portal,u,get sw(){return sw;},dims:D,halfW:D.w/2-.2,light,shape,accent:accentNow,accentTo,
     setAccent(c){setSRGB(accentTo,c);},
     /* show realm ri at once (no transition) */
     setRealm(ri){cur=ri;sw=null;setView(0,realmView(ri,1));setView(1,null);u.uMix.value=0;trans=false;},
@@ -170,4 +170,4 @@ function buildGate(shape,accent,tex,opts){
   return gate;
 }
 
-export { archPts, resample, runeStrip, GATE_DIMS, stoneMat, buildGate, buildFrame };
+export { buildGate };
